@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>NEOMARKET</title>
+  <meta name="theme-color" content="#090b12" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <style>
+    :root {
+      --bg: #090b12;
+      --glass: rgba(255, 255, 255, 0.065);
+      --glass-strong: rgba(255, 255, 255, 0.13);
+      --border: rgba(255, 255, 255, 0.16);
+      --highlight: rgba(255, 255, 255, 0.28);
+      --text: #f3f5fa;
+      --muted: rgba(243, 245, 250, 0.62);
+      --accent: #7aa7ff;
+      --accent-glow: rgba(122, 167, 255, 0.35);
+      --good: #5be4a8;
+      --bad: #ff7b89;
+      --radius: 24px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    body {
+      position: relative;
+      overflow-x: hidden;
+      padding: max(18px, env(safe-area-inset-top)) 14px max(34px, env(safe-area-inset-bottom));
+    }
+
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(75px);
+      opacity: 0.55;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .orb-1 { width: 260px; height: 260px; background: #2f5bff; top: -60px; left: -60px; }
+    .orb-2 { width: 240px; height: 240px; background: #8f3dff; bottom: 8%; right: -70px; }
+    .orb-3 { width: 180px; height: 180px; background: #00c2a8; top: 42%; left: 55%; opacity: 0.28; }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 480px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 4px;
+    }
+
+    .logo {
+      font-size: 1.32rem;
+      font-weight: 750;
+      letter-spacing: 0.08em;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--muted);
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 5px;
+      border-radius: 18px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 10px 4px;
+      border-radius: 13px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+      white-space: nowrap;
+    }
+
+    .tab-btn.active {
+      background: var(--glass-strong);
+      color: var(--text);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+
+    .glass-card {
+      background: linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.10),
+        rgba(255, 255, 255, 0.035)
+      );
+      border: 1px solid var(--border);
+      border-top-color: var(--highlight);
+      border-radius: var(--radius);
+      padding: 18px;
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.38),
+        inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    .card-title {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin: 0 0 12px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .row-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    input[type="number"],
+    input[type="text"],
+    select {
+      width: 100%;
+      padding: 12px 12px;
+      border-radius: 15px;
+      border: 1px solid var(--border);
+      background: rgba(8, 10, 18, 0.48);
+      color: var(--text);
+      font-size: 0.96rem;
+      font-weight: 600;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    select option {
+      background: #111524;
+      color: #f3f5fa;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .btn {
+      width: 100%;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 15px;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      font-weight: 650;
+      color: #fff;
+      background: linear-gradient(135deg, rgba(91, 140, 255, 0.72), rgba(143, 61, 255, 0.65));
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(47, 91, 255, 0.25);
+      transition: transform 0.12s, opacity 0.2s;
+    }
+
+    .btn:active { transform: scale(0.985); }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      box-shadow: none;
+      color: var(--text);
+    }
+
+    .btn-del {
+      border: 1px solid rgba(255, 123, 137, 0.35);
+      background: rgba(255, 123, 137, 0.12);
+      color: var(--bad);
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .stat {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 11px 12px;
+    }
+
+    .stat-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 1.08rem;
+      font-weight: 700;
+    }
+
+    .good { color: var(--good); }
+    .bad { color: var(--bad); }
+
+    .progress-wrap {
+      margin-top: 12px;
+      height: 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #5b8cff, #7af0d8);
+      box-shadow: 0 0 18px var(--accent-glow);
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .goal-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+
+    .item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 12px;
+      border-radius: 15px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .item-main {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .item-title {
+      font-size: 0.9rem;
+      font-weight: 650;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .item-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .item-right {
+      text-align: right;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.84rem;
+      padding: 16px 8px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+
+  <main class="app">
+    <header>
+      <div class="logo">NEOMARKET</div>
+      <div class="badge" id="statusBadge">Offline Ready</div>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="calc">Кальк</button>
+      <button class="tab-btn" data-tab="invest">Инвест</button>
+      <button class="tab-btn" data-tab="history">История</button>
+      <button class="tab-btn" data-tab="goal">Цель</button>
+    </div>
+
+    <!-- КАЛЬКУЛЯТОР -->
+    <section class="glass-card" id="tab-calc">
+      <h2 class="card-title">Флип и комиссия 20%</h2>
+      <div style="margin-bottom: 10px;">
+        <label for="dealName">Название скина / предмета (необязательно)</label>
+        <input type="text" id="dealName" placeholder="Например, AKR Carbon / Osiris Box" />
+      </div>
+      <div class="row-3">
+        <div>
+          <label for="buyPrice">Закуп (G)</label>
+          <input type="number" id="buyPrice" inputmode="decimal" placeholder="0.00" step="0.01" />
+        </div>
+        <div>
+          <label for="sellPrice">Продажа (G)</label>
+          <input type="number" id="sellPrice" inputmode="decimal" placeholder="0.00" step="0.01" />
+        </div>
+        <div>
+          <label for="dealQty">Кол-во</label>
+          <input type="number" id="dealQty" inputmode="numeric" value="1" min="1" step="1" />
+        </div>
+      </div>
+
+      <div class="result-grid">
+        <div class="stat">
+          <div class="stat-label">На руки (−20%)</div>
+          <div class="stat-value" id="netReceive">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Чистый профит</div>
+          <div class="stat-value" id="profitVal">0.00 G</div>
+        </div>
+      </div>
+
+      <div class="result-grid" style="margin-top: 10px;">
+        <div class="stat">
+          <div class="stat-label">В ноль продавать от</div>
+          <div class="stat-value" id="breakEven">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">ROI сделки</div>
+          <div class="stat-value" id="roiVal">0.0%</div>
+        </div>
+      </div>
+
+      <button class="btn" id="saveDealBtn" style="margin-top: 12px;">+ Сохранить сделку в историю</button>
+    </section>
+
+    <!-- ИНВЕСТИЦИИ / ХОЛД -->
+    <section class="glass-card hidden" id="tab-invest">
+      <h2 class="card-title">Инвестиции и холд (4 аккаунта)</h2>
+      <div class="row">
+        <div>
+          <label for="invAccount">Аккаунт</label>
+          <select id="invAccount">
+            <option value="Основа">Основа</option>
+            <option value="Твинк 1">Твинк 1</option>
+            <option value="Твинк 2">Твинк 2</option>
+            <option value="Твинк 3">Твинк 3</option>
+          </select>
+        </div>
+        <div>
+          <label for="invItem">Контейнер / предмет</label>
+          <input type="text" id="invItem" list="boxPresets" placeholder="Jumble Rumble" />
+          <datalist id="boxPresets">
+            <option value="Jumble Rumble"></option>
+            <option value="Osiris"></option>
+            <option value="Winter Tale"></option>
+          </datalist>
+        </div>
+      </div>
+      <div class="row-3">
+        <div>
+          <label for="invQty">Штук</label>
+          <input type="number" id="invQty" inputmode="numeric" value="1" min="1" step="1" />
+        </div>
+        <div>
+          <label for="invBuy">Закуп/шт (G)</label>
+          <input type="number" id="invBuy" inputmode="decimal" placeholder="0.00" step="0.01" />
+        </div>
+        <div>
+          <label for="invMarket">Рынок/шт (G)</label>
+          <input type="number" id="invMarket" inputmode="decimal" placeholder="0.00" step="0.01" />
+        </div>
+      </div>
+      <button class="btn" id="addInvBtn">+ Добавить позицию в холд</button>
+
+      <div class="result-grid" style="margin-top: 12px;">
+        <div class="stat">
+          <div class="stat-label">Чистая стоимость (−20%)</div>
+          <div class="stat-value" id="invTotalNet">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Чистый профит холда</div>
+          <div class="stat-value" id="invTotalProfit">0.00 G</div>
+        </div>
+      </div>
+
+      <div class="list" id="invList"></div>
+    </section>
+
+    <!-- ИСТОРИЯ СДЕЛОК -->
+    <section class="glass-card hidden" id="tab-history">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h2 class="card-title" style="margin:0;">История флипов</h2>
+        <button class="btn-del" id="clearHistoryBtn">Очистить</button>
+      </div>
+      <div class="row-3">
+        <div class="stat">
+          <div class="stat-label">Всего профит</div>
+          <div class="stat-value" id="histTotalProfit" style="font-size:0.96rem;">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Средний флип</div>
+          <div class="stat-value" id="histAvgProfit" style="font-size:0.96rem;">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Сделок</div>
+          <div class="stat-value" id="histCount" style="font-size:0.96rem;">0</div>
+        </div>
+      </div>
+      <div class="list" id="histList"></div>
+    </section>
+
+    <!-- ЦЕЛЬ И ПРОГНОЗ -->
+    <section class="glass-card hidden" id="tab-goal">
+      <h2 class="card-title">Цель: Mantis Genesis и прогноз</h2>
+      <div class="row">
+        <div>
+          <label for="currentGold">Баланс на руках (G)</label>
+          <input type="number" id="currentGold" inputmode="decimal" placeholder="0.00" step="0.01" />
+        </div>
+        <div>
+          <label for="goalGold">Цена цели (G)</label>
+          <input type="number" id="goalGold" inputmode="decimal" placeholder="0.00" step="0.01" />
+        </div>
+      </div>
+      <div style="margin-bottom: 6px;">
+        <label for="dailyProfit">Средний профит в день (G, для прогноза)</label>
+        <input type="number" id="dailyProfit" inputmode="decimal" placeholder="Если пусто — возьмётся из истории" step="0.01" />
+      </div>
+
+      <label class="toggle-row" style="cursor:pointer;">
+        <span>Учитывать чистую стоимость холда (−20%)</span>
+        <input type="checkbox" id="includeHold" checked style="width:18px; height:18px;" />
+      </label>
+
+      <div class="progress-wrap">
+        <div class="progress-bar" id="goalBar"></div>
+      </div>
+      <div class="goal-meta">
+        <span id="goalPercent">0%</span>
+        <span id="goalLeft">Осталось: 0.00 G</span>
+      </div>
+
+      <div class="result-grid" style="margin-top: 12px;">
+        <div class="stat">
+          <div class="stat-label">Итого с учётом холда</div>
+          <div class="stat-value" id="goalEffective">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">До цели осталось</div>
+          <div class="stat-value" id="goalEta">—</div>
+        </div>
+      </div>
+      <div class="stat" style="margin-top: 10px;">
+        <div class="stat-label">Ориентировочная дата достижения цели</div>
+        <div class="stat-value" id="goalDate">—</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').then(() => {
+          document.getElementById('statusBadge').textContent = 'PWA Active';
+        }).catch(() => {});
+      });
+    }
+
+    // Вкладки
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.tab;
+        ['calc', 'invest', 'history', 'goal'].forEach((t) => {
+          document.getElementById(`tab-${t}`).classList.toggle('hidden', target !== t);
+        });
+        if (target === 'goal') updateGoal();
+      });
+    });
+
+    // --- Хранилище ---
+    const getJSON = (k, def) => {
+      try { return JSON.parse(localStorage.getItem(k)) || def; } catch { return def; }
+    };
+    const setJSON = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+    let deals = getJSON('neo_deals', []);
+    let investments = getJSON('neo_investments', []);
+
+    // --- Калькулятор ---
+    const dealNameEl = document.getElementById('dealName');
+    const buyEl = document.getElementById('buyPrice');
+    const sellEl = document.getElementById('sellPrice');
+    const qtyEl = document.getElementById('dealQty');
+    const netEl = document.getElementById('netReceive');
+    const profitEl = document.getElementById('profitVal');
+    const breakEl = document.getElementById('breakEven');
+    const roiEl = document.getElementById('roiVal');
+
+    function calcNumbers() {
+      const buy = parseFloat(buyEl.value) || 0;
+      const sell = parseFloat(sellEl.value) || 0;
+      const qty = Math.max(1, parseInt(qtyEl.value, 10) || 1);
+      const totalBuy = buy * qty;
+      const net = sell * 0.8 * qty;
+      const profit = net - totalBuy;
+      const breakEven = buy > 0 ? buy / 0.8 : 0;
+      const roi = totalBuy > 0 ? (profit / totalBuy) * 100 : 0;
+      return { buy, sell, qty, totalBuy, net, profit, breakEven, roi };
+    }
+
+    function updateCalc() {
+      const { net, profit, breakEven, roi } = calcNumbers();
+      netEl.textContent = `${net.toFixed(2)} G`;
+      profitEl.textContent = `${profit >= 0 ? '+' : ''}${profit.toFixed(2)} G`;
+      profitEl.className = 'stat-value ' + (profit > 0 ? 'good' : profit < 0 ? 'bad' : '');
+      breakEl.textContent = `${breakEven.toFixed(2)} G`;
+      roiEl.textContent = `${roi >= 0 ? '+' : ''}${roi.toFixed(1)}%`;
+      roiEl.className = 'stat-value ' + (roi > 0 ? 'good' : roi < 0 ? 'bad' : '');
+    }
+
+    [buyEl, sellEl, qtyEl].forEach((el) => el.addEventListener('input', updateCalc));
+
+    document.getElementById('saveDealBtn').addEventListener('click', () => {
+      const { buy, sell, qty, net, profit } = calcNumbers();
+      if (buy <= 0 && sell <= 0) return;
+      deals.unshift({
+        id: Date.now(),
+        name: dealNameEl.value.trim() || 'Сделка',
+        buy,
+        sell,
+        qty,
+        net,
+        profit,
+        date: new Date().toISOString()
+      });
+      setJSON('neo_deals', deals);
+      dealNameEl.value = '';
+      renderHistory();
+      updateGoal();
+    });
+
+    // --- Инвестиции ---
+    const invAccountEl = document.getElementById('invAccount');
+    const invItemEl = document.getElementById('invItem');
+    const invQtyEl = document.getElementById('invQty');
+    const invBuyEl = document.getElementById('invBuy');
+    const invMarketEl = document.getElementById('invMarket');
+    const invTotalNetEl = document.getElementById('invTotalNet');
+    const invTotalProfitEl = document.getElementById('invTotalProfit');
+    const invListEl = document.getElementById('invList');
+
+    function getHoldTotals() {
+      let totalNet = 0;
+      let totalCost = 0;
+      investments.forEach((p) => {
+        totalNet += p.market * 0.8 * p.qty;
+        totalCost += p.buy * p.qty;
+      });
+      return { totalNet, totalProfit: totalNet - totalCost };
+    }
+
+    function renderInvestments() {
+      const { totalNet, totalProfit } = getHoldTotals();
+      invTotalNetEl.textContent = `${totalNet.toFixed(2)} G`;
+      invTotalProfitEl.textContent = `${totalProfit >= 0 ? '+' : ''}${totalProfit.toFixed(2)} G`;
+      invTotalProfitEl.className = 'stat-value ' + (totalProfit > 0 ? 'good' : totalProfit < 0 ? 'bad' : '');
+
+      if (!investments.length) {
+        invListEl.innerHTML = '<div class="empty">Пока пусто. Добавь контейнеры с основы или твинков.</div>';
+        return;
+      }
+
+      invListEl.innerHTML = investments.map((p) => {
+        const net = p.market * 0.8 * p.qty;
+        const profit = net - p.buy * p.qty;
+        const cls = profit > 0 ? 'good' : profit < 0 ? 'bad' : '';
+        return `
+          <div class="item">
+            <div class="item-main">
+              <div class="item-title">${p.item} × ${p.qty}</div>
+              <div class="item-sub">${p.account} · закуп ${p.buy.toFixed(2)} · рынок ${p.market.toFixed(2)} G</div>
+            </div>
+            <div class="item-right">
+              <div class="stat-value ${cls}" style="font-size:0.95rem;">${profit >= 0 ? '+' : ''}${profit.toFixed(2)} G</div>
+              <button class="btn-del" onclick="removeInv(${p.id})">Удалить</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.removeInv = (id) => {
+      investments = investments.filter((p) => p.id !== id);
+      setJSON('neo_investments', investments);
+      renderInvestments();
+      updateGoal();
+    };
+
+    document.getElementById('addInvBtn').addEventListener('click', () => {
+      const item = invItemEl.value.trim();
+      const qty = Math.max(1, parseInt(invQtyEl.value, 10) || 1);
+      const buy = parseFloat(invBuyEl.value) || 0;
+      const market = parseFloat(invMarketEl.value) || buy;
+      if (!item) return;
+      investments.unshift({
+        id: Date.now(),
+        account: invAccountEl.value,
+        item,
+        qty,
+        buy,
+        market
+      });
+      setJSON('neo_investments', investments);
+      invItemEl.value = '';
+      renderInvestments();
+      updateGoal();
+    });
+
+    // --- История ---
+    const histTotalEl = document.getElementById('histTotalProfit');
+    const histAvgEl = document.getElementById('histAvgProfit');
+    const histCountEl = document.getElementById('histCount');
+    const histListEl = document.getElementById('histList');
+
+    function renderHistory() {
+      const count = deals.length;
+      const total = deals.reduce((s, d) => s + d.profit, 0);
+      const avg = count ? total / count : 0;
+
+      histTotalEl.textContent = `${total >= 0 ? '+' : ''}${total.toFixed(2)} G`;
+      histTotalEl.className = 'stat-value ' + (total > 0 ? 'good' : total < 0 ? 'bad' : '');
+      histAvgEl.textContent = `${avg >= 0 ? '+' : ''}${avg.toFixed(2)} G`;
+      histCountEl.textContent = count;
+
+      if (!count) {
+        histListEl.innerHTML = '<div class="empty">История пуста. Сохраняй сделки из вкладки «Кальк».</div>';
+        return;
+      }
+
+      histListEl.innerHTML = deals.map((d) => {
+        const cls = d.profit > 0 ? 'good' : d.profit < 0 ? 'bad' : '';
+        const dt = new Date(d.date).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+        return `
+          <div class="item">
+            <div class="item-main">
+              <div class="item-title">${d.name} ${d.qty > 1 ? '× ' + d.qty : ''}</div>
+              <div class="item-sub">${dt} · ${d.buy.toFixed(2)} → ${d.sell.toFixed(2)} G</div>
+            </div>
+            <div class="item-right">
+              <div class="stat-value ${cls}" style="font-size:0.95rem;">${d.profit >= 0 ? '+' : ''}${d.profit.toFixed(2)} G</div>
+              <button class="btn-del" onclick="removeDeal(${d.id})">Удалить</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.removeDeal = (id) => {
+      deals = deals.filter((d) => d.id !== id);
+      setJSON('neo_deals', deals);
+      renderHistory();
+      updateGoal();
+    };
+
+    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+      if (!deals.length) return;
+      deals = [];
+      setJSON('neo_deals', deals);
+      renderHistory();
+      updateGoal();
+    });
+
+    // --- Цель и прогноз ---
+    const curEl = document.getElementById('currentGold');
+    const goalEl = document.getElementById('goalGold');
+    const dailyEl = document.getElementById('dailyProfit');
+    const includeHoldEl = document.getElementById('includeHold');
+    const barEl = document.getElementById('goalBar');
+    const pctEl = document.getElementById('goalPercent');
+    const leftEl = document.getElementById('goalLeft');
+    const effEl = document.getElementById('goalEffective');
+    const etaEl = document.getElementById('goalEta');
+    const dateEl = document.getElementById('goalDate');
+
+    function estimateDailyFromHistory() {
+      if (!deals.length) return 0;
+      const total = deals.reduce((s, d) => s + d.profit, 0);
+      const dates = deals.map((d) => new Date(d.date).getTime());
+      const minD = Math.min(...dates);
+      const spanDays = Math.max(1, (Date.now() - minD) / 86400000);
+      return total / spanDays;
+    }
+
+    function loadGoal() {
+      curEl.value = localStorage.getItem('neo_current') || '';
+      goalEl.value = localStorage.getItem('neo_goal') || '';
+      dailyEl.value = localStorage.getItem('neo_daily') || '';
+      const inc = localStorage.getItem('neo_include_hold');
+      includeHoldEl.checked = inc === null ? true : inc === '1';
+      updateGoal();
+    }
+
+    function updateGoal() {
+      const cur = parseFloat(curEl.value) || 0;
+      const goal = parseFloat(goalEl.value) || 0;
+      const manualDaily = parseFloat(dailyEl.value);
+      const includeHold = includeHoldEl.checked;
+
+      localStorage.setItem('neo_current', curEl.value);
+      localStorage.setItem('neo_goal', goalEl.value);
+      localStorage.setItem('neo_daily', dailyEl.value);
+      localStorage.setItem('neo_include_hold', includeHold ? '1' : '0');
+
+      const holdNet = includeHold ? getHoldTotals().totalNet : 0;
+      const effective = cur + holdNet;
+      const pct = goal > 0 ? Math.min(100, (effective / goal) * 100) : 0;
+      const left = Math.max(0, goal - effective);
+
+      effEl.textContent = `${effective.toFixed(2)} G`;
+      barEl.style.width = `${pct.toFixed(1)}%`;
+      pctEl.textContent = `${pct.toFixed(1)}%`;
+      leftEl.textContent = `Осталось: ${left.toFixed(2)} G`;
+
+      const daily = !isNaN(manualDaily) && manualDaily > 0 ? manualDaily : estimateDailyFromHistory();
+      if (goal > 0 && left <= 0) {
+        etaEl.textContent = 'Цель достигнута!';
+        etaEl.className = 'stat-value good';
+        dateEl.textContent = 'Уже можно брать';
+      } else if (daily > 0 && left > 0) {
+        const days = Math.ceil(left / daily);
+        const targetDate = new Date(Date.now() + days * 86400000);
+        etaEl.textContent = `~${days} дн.`;
+        etaEl.className = 'stat-value';
+        dateEl.textContent = targetDate.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+      } else {
+        etaEl.textContent = '—';
+        etaEl.className = 'stat-value';
+        dateEl.textContent = 'Укажи профит/день или сохрани сделки';
+      }
+    }
+
+    [curEl, goalEl, dailyEl].forEach((el) => el.addEventListener('input', updateGoal));
+    includeHoldEl.addEventListener('change', updateGoal);
+
+    updateCalc();
+    renderInvestments();
+    renderHistory();
+    loadGoal();
+  </script>
+</body>
+</html>
