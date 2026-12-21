@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: "15 8 * * *"
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "data/market-history.json"
 permissions:
   contents: write
 jobs:
