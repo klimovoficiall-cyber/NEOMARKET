@@ -1491,7 +1491,7 @@
     let marketLastUpdated = null;
 
     function marketNorm(value) {
-      return String(value || '').toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9а-яё]+/gi, '');
+      return String(value || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9а-яё]+/gi, '');
     }
     function marketPrice(value) {
       const n = Number(value);
@@ -1501,7 +1501,7 @@
       return value == null ? '—' : Number(value).toLocaleString('ru-RU', {maximumFractionDigits:2}) + ' G';
     }
     function marketPoints(item) {
-      return item && Array.isArray(item.history) ? item.history.filter(p => p && /^\\d{4}-\\d{2}$/.test(p.month) && marketPrice(p.price)).sort((a,b)=>a.month.localeCompare(b.month)) : [];
+      return item && Array.isArray(item.history) ? item.history.filter(p => p && /^\d{4}-\d{2}$/.test(p.month) && marketPrice(p.price)).sort((a,b)=>a.month.localeCompare(b.month)) : [];
     }
     function marketDrawChart(points) {
       const svg = document.getElementById('marketPriceChart');
