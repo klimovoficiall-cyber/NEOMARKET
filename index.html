@@ -637,7 +637,7 @@
 
 
       <div style="margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255,255,.1);">
-        <h2 class="card-title">Мои цели</h2>      <h2 class="card-title">Мои цели</h2>
+        <h2 class="card-title">Мои цели</h2>
       <div class="row">
         <div>
           <label for="currentGold">Баланс на руках (G)</label>
@@ -706,45 +706,49 @@
         </div>
         <div>
           <label for="invMarket">Рынок/шт (G)</label>
-          <input type="number" id="invMarket" inputmode="decimal"</div>
+          <input type="number" id="invMarket" inputmode="decimal" placeholder="0.00" step="0.01" />
+        </div>
+      </div>
+      <button class="btn" id="addInvBtn">+ Добавить позицию в холд</button>
+
+      <div class="result-grid" style="margin-top: 12px;">
+        <div class="stat">
+          <div class="stat-label">Чистая стоимость (−20%)</div>
+          <div class="stat-value" id="invTotalNet">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Чистый профит холда</div>
+          <div class="stat-value" id="invTotalProfit">0.00 G</div>
+        </div>
+      </div>
+
+      <div class="list" id="invList"></div>
+    </section>
+
+    <!-- ИСТОРИЯ СДЕЛОК -->
+    <section class="glass-card hidden" id="tab-history">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
+        <h2 class="card-title" style="margin:0;">История флипов</h2>
+        <button class="btn-del" id="clearHistoryBtn">Очистить</button>
+      </div>
+      <div class="row-3">
+        <div class="stat">
+          <div class="stat-label">Всего профит</div>
+          <div class="stat-value" id="histTotalProfit" style="font-size:0.95rem;">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Средний флип</div>
+          <div class="stat-value" id="histAvgProfit" style="font-size:0.95rem;">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Сделок</div>
+          <div class="stat-value" id="histCount" style="font-size:0.95rem;">0</div>
+        </div>
+      </div>
       <div class="list" id="histList"></div>
     </section>
 
-    <!-- ЦЕЛИ -->
-    <section class="glass-card hidden" id="tab-goals">
-      <h2 class="card-title">Мои цели</h2>
-      <div class="row">
-        <div>
-          <label for="currentGold">Баланс на руках (G)</label>
-          <input type="number" id="currentGold" inputmode="decimal" placeholder="0.00" step="0.01" />
-        </div>
-        <div style="display:flex; align-items:flex-end;">
-          <label class="toggle-row" style="width:100%; margin:0; padding:11px 12px; border-radius:14px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); cursor:pointer;">
-            <span style="font-size:0.74rem;">+ холд (−20%)</span>
-            <input type="checkbox" id="includeHold" checked style="width:17px; height:17px; flex-shrink:0;" />
-          </label>
-        </div>
-      </div>
 
-      <div class="stat" style="margin-bottom: 12px;">
-        <div class="stat-label">Общий доступный банк</div>
-        <div class="stat-value good" id="goalsTotalBank">0.00 G</div>
-      </div>
-
-      <div class="row">
-        <div>
-          <label for="newGoalName">Название новой цели</label>
-          <input type="text" id="newGoalName" placeholder="Например, Mantis Genesis" />
-        </div>
-        <div>
-          <label for="newGoalPrice">Цена цели (G)</label>
-          <input type="number" id="newGoalPrice" inputmode="decimal" placeholder="0.00" step="0.01" />
-        </div>
-      </div>
-      <button class="btn" id="addGoalBtn">+ Добавить цель</button>
-
-      <div class="list" id="goalsList"></div>
-    </section>
 
     <!-- ПРОГНОЗ ПО МЕСЯЦАМ -->
     <section class="glass-card hidden" id="tab-forecast">
