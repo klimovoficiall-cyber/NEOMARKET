@@ -528,8 +528,8 @@
       <button class="tab-btn active" data-tab="dashboard">
         <span class="marquee-box"><span class="marquee-inner">Обзор</span></span>
       </button>
-      <button class="tab-btn" data-tab="calc">
-        <span class="marquee-box"><span class="marquee-inner">Калькулятор</span></span>
+      <button class="tab-btn" data-tab="goalforecast">
+        <span class="marquee-box"><span class="marquee-inner">Цель</span></span>
       </button>
       <button class="tab-btn" data-tab="invest">
         <span class="marquee-box"><span class="marquee-inner">Инвестиции</span></span>
@@ -614,51 +614,29 @@
       <div class="item-sub" style="margin-top:12px;">Все суммы учитывают комиссию продажи 20%, где это применимо. Данные берутся из твоего текущего холда и истории.</div>
     </section>
 
-    <!-- КАЛЬКУЛЯТОР -->
-    <section class="glass-card hidden" id="tab-calc">
-      <h2 class="card-title">Флип и комиссия 20%</h2>
-      <div style="margin-bottom: 10px;">
-        <label for="dealName">Название скина / предмета (необязательно)</label>
-        <input type="text" id="dealName" placeholder="Например, AKR Carbon / Osiris Box" />
-      </div>
-      <div class="row-3">
-        <div>
-          <label for="buyPrice">Закуп (G)</label>
-          <input type="number" id="buyPrice" inputmode="decimal" placeholder="0.00" step="0.01" />
-        </div>
-        <div>
-          <label for="sellPrice">Продажа (G)</label>
-          <input type="number" id="sellPrice" inputmode="decimal" placeholder="0.00" step="0.01" />
-        </div>
-        <div>
-          <label for="dealQty">Кол-во</label>
-          <input type="number" id="dealQty" inputmode="numeric" value="1" min="1" step="1" />
+    <!-- ПРОГНОЗ ДОСТИЖЕНИЯ ЦЕЛИ -->
+    <section class="glass-card hidden" id="tab-goalforecast">
+      <h2 class="card-title">Прогноз достижения цели</h2>
+      <div class="goal-card">
+        <label for="goalForecastSelect">Какую цель рассчитываем?</label>
+        <select id="goalForecastSelect"><option value="">Сначала добавь цель</option></select>
+        <div class="result-grid">
+          <div class="stat"><div class="stat-label">Сейчас доступно</div><div class="stat-value good" id="goalForecastCurrent">—</div></div>
+          <div class="stat"><div class="stat-label">Не хватает</div><div class="stat-value" id="goalForecastGap">—</div></div>
+          <div class="stat"><div class="stat-label">Нужно получить с холда</div><div class="stat-value" id="goalForecastNeededHold">—</div></div>
+          <div class="stat"><div class="stat-label">Рост холда до цели</div><div class="stat-value" id="goalForecastGrowth">—</div></div>
         </div>
       </div>
-
-      <div class="result-grid">
-        <div class="stat">
-          <div class="stat-label">На руки (−20%)</div>
-          <div class="stat-value" id="netReceive">0.00 G</div>
-        </div>
-        <div class="stat">
-          <div class="stat-label">Чистый профит</div>
-          <div class="stat-value" id="profitVal">0.00 G</div>
-        </div>
+      <div class="stat" style="margin-top:12px;">
+        <div class="stat-label">Ориентировочная дата достижения</div>
+        <div class="stat-value" id="goalForecastDate">Добавь цель и предметы в холд</div>
+        <div class="item-sub" id="goalForecastDateNote" style="margin-top:5px;">Расчёт использует историю цен твоих предметов, если она доступна.</div>
       </div>
-
-      <div class="result-grid" style="margin-top: 10px;">
-        <div class="stat">
-          <div class="stat-label">В ноль продавать от</div>
-          <div class="stat-value" id="breakEven">0.00 G</div>
-        </div>
-        <div class="stat">
-          <div class="stat-label">ROI сделки</div>
-          <div class="stat-value" id="roiVal">0.0%</div>
-        </div>
+      <div style="margin-top:14px;">
+        <h2 class="card-title">До какой цены должны вырасти предметы</h2>
+        <div class="list" id="goalForecastItems"></div>
       </div>
-
-      <button class="btn" id="saveDealBtn" style="margin-top: 12px;">+ Сохранить сделку в историю</button>
+      <div class="item-sub" style="margin-top:12px;">Расчёт предполагает пропорциональный рост текущих цен предметов и учитывает комиссию продажи 20%. Дата — ориентир по исторической динамике, не гарантия.</div>
     </section>
 
     <!-- ИНВЕСТИЦИИ / ХОЛД -->
@@ -917,10 +895,11 @@
         document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         const target = btn.dataset.tab;
-        ['dashboard', 'calc', 'invest', 'history', 'goals', 'forecast'].forEach((t) => {
+        ['dashboard', 'goalforecast', 'invest', 'history', 'goals', 'forecast'].forEach((t) => {
           document.getElementById(`tab-${t}`).classList.toggle('hidden', target !== t);
         });
         if (target === 'dashboard') renderDashboard();
+        if (target === 'goalforecast') renderGoalForecast();
         if (target === 'goals') renderGoals();
         if (target === 'forecast') {
           syncForecastGoalSelect();
@@ -1117,56 +1096,7 @@
     }
 
 
-    // --- Калькулятор ---
-    const dealNameEl = document.getElementById('dealName');
-    const buyEl = document.getElementById('buyPrice');
-    const sellEl = document.getElementById('sellPrice');
-    const qtyEl = document.getElementById('dealQty');
-    const netEl = document.getElementById('netReceive');
-    const profitEl = document.getElementById('profitVal');
-    const breakEl = document.getElementById('breakEven');
-    const roiEl = document.getElementById('roiVal');
-
-    function calcNumbers() {
-      const buy = parseFloat(buyEl.value) || 0;
-      const sell = parseFloat(sellEl.value) || 0;
-      const qty = Math.max(1, parseInt(qtyEl.value, 10) || 1);
-      const totalBuy = buy * qty;
-      const net = sell * 0.8 * qty;
-      const profit = net - totalBuy;
-      const breakEven = buy > 0 ? buy / 0.8 : 0;
-      const roi = totalBuy > 0 ? (profit / totalBuy) * 100 : 0;
-      return { buy, sell, qty, totalBuy, net, profit, breakEven, roi };
-    }
-
-    function updateCalc() {
-      const { net, profit, breakEven, roi } = calcNumbers();
-      netEl.textContent = `${net.toFixed(2)} G`;
-      profitEl.textContent = `${profit >= 0 ? '+' : ''}${profit.toFixed(2)} G`;
-      profitEl.className = 'stat-value ' + (profit > 0 ? 'good' : profit < 0 ? 'bad' : '');
-      breakEl.textContent = `${breakEven.toFixed(2)} G`;
-      roiEl.textContent = `${roi >= 0 ? '+' : ''}${roi.toFixed(1)}%`;
-      roiEl.className = 'stat-value ' + (roi > 0 ? 'good' : roi < 0 ? 'bad' : '');
-    }
-
-    [buyEl, sellEl, qtyEl].forEach((el) => el.addEventListener('input', updateCalc));
-
-    document.getElementById('saveDealBtn').addEventListener('click', () => {
-      const { buy, sell, qty, net, profit } = calcNumbers();
-      if (buy <= 0 && sell <= 0) return;
-      deals.unshift({
-        id: Date.now(),
-        name: dealNameEl.value.trim() || 'Сделка',
-        buy, sell, qty, net, profit,
-        date: new Date().toISOString()
-      });
-      setJSON('neo_deals', deals);
-      dealNameEl.value = '';
-      renderHistory();
-      renderDashboard();
-    });
-
-    // --- Инвестиции ---
+     // --- Инвестиции ---
     const invAccountEl = document.getElementById('invAccount');
     const invItemEl = document.getElementById('invItem');
     const invQtyEl = document.getElementById('invQty');
@@ -1207,6 +1137,7 @@
 
       if (!investments.length) {
         invListEl.innerHTML = '<div class="empty">Пока пусто. Добавь контейнеры с основы или твинков.</div>';
+        if (typeof renderGoalForecast === 'function') renderGoalForecast();
         return;
       }
 
@@ -1228,6 +1159,7 @@
         `;
       }).join('');
       requestAnimationFrame(refreshMarquees);
+      if (typeof renderGoalForecast === 'function') renderGoalForecast();
     }
 
     window.removeInv = (id) => {
@@ -1236,6 +1168,7 @@
       renderInvestments();
       renderGoals();
       updateForecast();
+      renderGoalForecast();
       renderDashboard();
     };
 
@@ -1379,14 +1312,15 @@
       newGoalNameEl.value = '';
       newGoalPriceEl.value = '';
       renderGoals();
+      renderGoalForecast();
       renderDashboard();
     });
 
     curEl.value = localStorage.getItem('neo_current') || '';
     const incSaved = localStorage.getItem('neo_include_hold');
     includeHoldEl.checked = incSaved === null ? true : incSaved === '1';
-    curEl.addEventListener('input', () => { renderGoals(); updateForecast(); renderDashboard(); });
-    includeHoldEl.addEventListener('change', () => { renderGoals(); updateForecast(); renderDashboard(); });
+    curEl.addEventListener('input', () => { renderGoals(); updateForecast(); renderGoalForecast(); renderDashboard(); });
+    includeHoldEl.addEventListener('change', () => { renderGoals(); updateForecast(); renderGoalForecast(); renderDashboard(); });
 
     // --- Прогноз по месяцам ---
     const fcItemNameEl = document.getElementById('fcItemName');
@@ -1687,6 +1621,116 @@
       const currentDate=marketFeed && marketFeed.updated ? new Date(marketFeed.updated).toLocaleString('ru-RU') : 'неизвестно';
       document.getElementById('marketSourceNote').textContent='Текущие цены: outfit-prices ('+currentDate+'). История: публичный Standoff 2 Market Tracker; точек: '+points.length+', последнее обновление набора: '+(marketHistory && marketHistory.updated ? new Date(marketHistory.updated).toLocaleDateString('ru-RU') : histDate)+'. Источники неофициальные.';
     }
+    // --- Прогноз достижения цели по всему холду ---
+    const goalForecastSelectEl = document.getElementById('goalForecastSelect');
+    function syncGoalForecastSelect() {
+      const previous = goalForecastSelectEl.value;
+      if (!goals.length) {
+        goalForecastSelectEl.innerHTML = '<option value="">Сначала добавь цель во вкладке «Цели»</option>';
+        return;
+      }
+      goalForecastSelectEl.innerHTML = goals.map(g =>
+        '<option value="' + safeText(g.id) + '">' + safeText(g.name) + ' · ' + money(g.price) + '</option>'
+      ).join('');
+      if (goals.some(g => String(g.id) === previous)) goalForecastSelectEl.value = previous;
+    }
+
+    function renderGoalForecast() {
+      syncGoalForecastSelect();
+      const goal = goals.find(g => String(g.id) === goalForecastSelectEl.value) || goals[0];
+      const bank = getAvailableBank();
+      const current = bank.total;
+      const cash = bank.cur;
+      const holdNet = getHoldTotals().totalNet;
+      const gap = goal ? Math.max(0, goal.price - current) : 0;
+      const neededFromHold = goal ? Math.max(0, goal.price - cash) : 0;
+      const multiplier = holdNet > 0 ? neededFromHold / holdNet : 0;
+      const growth = multiplier > 0 ? (multiplier - 1) * 100 : 0;
+      document.getElementById('goalForecastCurrent').textContent = goal ? money(current) : '—';
+      document.getElementById('goalForecastGap').textContent = goal ? money(gap) : '—';
+      document.getElementById('goalForecastNeededHold').textContent = goal ? money(neededFromHold) : '—';
+      document.getElementById('goalForecastGrowth').textContent = goal ? (growth <= 0 ? 'Уже хватает' : '+' + growth.toFixed(1) + '%') : '—';
+      const dateEl = document.getElementById('goalForecastDate');
+      const noteEl = document.getElementById('goalForecastDateNote');
+      const listEl = document.getElementById('goalForecastItems');
+      if (!goal) {
+        dateEl.textContent = 'Сначала добавь цель';
+        noteEl.textContent = 'Создай цель во вкладке «Цели», затем добавь предметы в «Инвестиции».';
+        listEl.innerHTML = '<div class="empty">Нет выбранной цели.</div>';
+        return;
+      }
+      if (gap <= 0) {
+        dateEl.textContent = 'Цель уже достигнута!';
+        dateEl.className = 'stat-value good';
+        noteEl.textContent = 'Текущий доступный банк уже покрывает стоимость цели.';
+      } else if (holdNet <= 0) {
+        dateEl.textContent = 'Недостаточно данных о холде';
+        dateEl.className = 'stat-value';
+        noteEl.textContent = 'Добавь предметы и их текущую цену во вкладке «Инвестиции», чтобы рассчитать нужную стоимость.';
+      } else {
+        dateEl.className = 'stat-value';
+      }
+
+      const rows = investments.map(p => {
+        const qty = Math.max(0, Number(p.qty) || 0);
+        const price = Math.max(0, Number(p.market) || 0);
+        const targetPrice = multiplier > 0 ? price * multiplier : price;
+        return { ...p, qty, price, targetPrice, targetNet: targetPrice * qty * 0.8 };
+      });
+      listEl.innerHTML = rows.length ? rows.map(p =>
+        '<div class="item"><div class="item-main"><div class="item-title">' + safeText(p.item) + ' × ' + p.qty + '</div><div class="item-sub">' +
+        money(p.price) + ' сейчас → <strong>' + money(p.targetPrice) + '</strong> за штуку</div></div><div class="item-right"><div class="stat-value">' +
+        money(p.targetNet) + '</div><div class="item-sub">чистыми за позицию</div></div></div>'
+      ).join('') : '<div class="empty">Добавь предметы во вкладке «Инвестиции».</div>';
+
+      if (gap > 0 && holdNet > 0) {
+        const normalized = value => String(value || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9а-яё]+/gi, ' ').trim();
+        const monthly = new Map();
+        const weights = new Map();
+        investments.forEach(p => {
+          const key = normalized(p.item);
+          const catalogItem = marketCatalog.find(x => normalized(x.name) === key);
+          const history = catalogItem && marketHistory && marketHistory.items ? marketHistory.items[catalogItem.id] : null;
+          const points = history && Array.isArray(history.history) ? history.history.filter(x => x && /^\d{4}-\d{2}$/.test(x.month) && Number(x.price) > 0).sort((a,b) => a.month.localeCompare(b.month)) : [];
+          const returns = new Map();
+          for (let i=1;i<points.length;i++) {
+            const prev = points[i-1], next = points[i];
+            const monthsApart = (Number(next.month.slice(0,4))-Number(prev.month.slice(0,4)))*12 + Number(next.month.slice(5,7))-Number(prev.month.slice(5,7));
+            if (monthsApart === 1) returns.set(next.month, Math.log(Number(next.price)/Number(prev.price)));
+          }
+          const weight = Math.max(0, Number(p.market)||0) * Math.max(0, Number(p.qty)||0) * 0.8;
+          returns.forEach((value, month) => {
+            monthly.set(month, (monthly.get(month)||0) + value * weight);
+            weights.set(month, (weights.get(month)||0) + weight);
+          });
+        });
+        const portfolioReturns = [...monthly.entries()].map(([month,total]) => total / (weights.get(month)||1)).filter(Number.isFinite).slice(-12);
+        if (multiplier <= 1) {
+          dateEl.textContent = 'Цель уже покрывается текущей стоимостью холда и балансом';
+          dateEl.className = 'stat-value good';
+          noteEl.textContent = 'Текущие цены уже покрывают цель с учётом комиссии 20%.';
+        } else if (portfolioReturns.length < 3) {
+          dateEl.textContent = 'Пока недостаточно истории для даты';
+          noteEl.textContent = 'Нужны хотя бы 3 последовательных месячных изменения по предметам из холда. Цены для достижения цели рассчитаны выше.';
+        } else {
+          const avgLog = portfolioReturns.reduce((a,b)=>a+b,0)/portfolioReturns.length;
+          const monthlyGrowth = Math.exp(avgLog)-1;
+          if (monthlyGrowth <= 0.001) {
+            dateEl.textContent = 'По истории холд не растёт';
+            noteEl.textContent = 'Средняя динамика за доступные месяцы нулевая или отрицательная, поэтому дату оценить нельзя.';
+          } else {
+            const monthsNeeded = Math.max(0, Math.ceil(Math.log(multiplier)/Math.log(1+monthlyGrowth)));
+            const eta = new Date();
+            eta.setMonth(eta.getMonth()+monthsNeeded);
+            dateEl.textContent = monthsNeeded === 0 ? 'Цель уже достижима' : '~' + eta.toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'});
+            dateEl.className = 'stat-value good';
+            noteEl.textContent = 'Оценка по среднему историческому темпу холда +' + (monthlyGrowth*100).toFixed(2) + '% в месяц, на основе ' + portfolioReturns.length + ' месячных изменений. Это ориентир, не гарантия.';
+          }
+        }
+      }
+    }
+    goalForecastSelectEl.addEventListener('change', renderGoalForecast);
+
     function marketPopulate() {
       const old=marketSelectEl.value;
       const query=marketNorm(document.getElementById('marketItemSearch').value);
@@ -1706,6 +1750,7 @@
       if(cached && !force && Date.now()-cached.savedAt<6*60*60*1000) {
         marketCatalog=cached.catalog||[]; marketFeed=cached.feed||null; marketHistory=cached.history||null;
         marketPopulate();
+        renderGoalForecast();
       }
       marketStatusEl.textContent='Обновляем котировки и историю…';
       try {
@@ -1722,6 +1767,7 @@
         if(history) marketHistory=history;
         setJSON(marketCacheKey,{savedAt:Date.now(),catalog:marketCatalog,feed:marketFeed,history:marketHistory});
         marketPopulate();
+        renderGoalForecast();
         const historyState=marketHistory?'история загружена':'история появится после первого запуска обновления данных в GitHub';
         marketStatusEl.textContent='Котировки обновлены · '+(feed.updated?new Date(feed.updated).toLocaleString('ru-RU'):'дата неизвестна')+' · '+historyState;
       } catch(error) {
@@ -1741,11 +1787,11 @@
     }
     marketLoad();
 
-    updateCalc();
     renderDashboard();
     renderInvestments();
     renderHistory();
     renderGoals();
+    renderGoalForecast();
     updateForecast();
   </script>
 </body>
