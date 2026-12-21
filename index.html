@@ -469,26 +469,44 @@
     @media(max-width:370px) { .scenario-grid { grid-template-columns:1fr; } .probability-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 
   
-    #marketItemSearch {
-      display:block;
-      width:100%;
-      min-width:0;
-      margin:0 0 8px;
-      padding:11px 42px 11px 13px;
-      border:1px solid var(--border);
-      border-radius:14px;
-      background:rgba(8,10,18,.5);
-      color:var(--text);
-      font:600 .94rem inherit;
-      outline:none;
-      appearance:none;
-      -webkit-appearance:none;
+    /* Принудительно сохраняем тёмный вид search-поля на Android/iOS WebView */
+    input#marketItemSearch,
+    input#marketItemSearch[type="search"] {
+      display:block !important;
+      box-sizing:border-box !important;
+      width:100% !important;
+      min-width:0 !important;
+      margin:0 0 8px !important;
+      padding:11px 42px 11px 13px !important;
+      border:1px solid var(--border) !important;
+      border-radius:14px !important;
+      background:rgba(8,10,18,.72) !important;
+      background-color:rgba(8,10,18,.72) !important;
+      background-image:none !important;
+      color:var(--text) !important;
+      -webkit-text-fill-color:var(--text) !important;
+      font-family:inherit !important;
+      font-size:.94rem !important;
+      font-weight:600 !important;
+      line-height:1.35 !important;
+      outline:none !important;
+      appearance:none !important;
+      -webkit-appearance:none !important;
       color-scheme:dark;
+      box-shadow:none;
       transition:border-color .2s,box-shadow .2s;
     }
-    #marketItemSearch::placeholder { color:var(--muted); opacity:.78; font-weight:450; }
-    #marketItemSearch:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-glow); }
-    #marketItemSearch::-webkit-search-cancel-button { filter:invert(1); opacity:.65; }
+    input#marketItemSearch::placeholder {
+      color:var(--muted) !important;
+      -webkit-text-fill-color:var(--muted) !important;
+      opacity:.78;
+      font-weight:450;
+    }
+    input#marketItemSearch:focus {
+      border-color:var(--accent) !important;
+      box-shadow:0 0 0 3px var(--accent-glow) !important;
+    }
+    input#marketItemSearch::-webkit-search-cancel-button { filter:invert(1); opacity:.65; }
 
   </style>
 </head>
