@@ -877,7 +877,7 @@
         document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         const target = btn.dataset.tab;
-        ['dashboard', 'goalforecast', 'invest', 'history', 'forecast'].forEach((t) => {
+        ['dashboard', 'goalforecast', 'invest', 'history', 'goalplan', 'forecast'].forEach((t) => {
           document.getElementById(`tab-${t}`).classList.toggle('hidden', target !== t);
         });
         if (target === 'dashboard') renderDashboard();
