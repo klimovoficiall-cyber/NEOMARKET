@@ -90,7 +90,7 @@
     /* Вкладки с плавной прокруткой текста внутри кнопки (marquee) */
     .tabs {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 4px;
       padding: 5px;
       border-radius: 18px;
@@ -442,7 +442,10 @@
     </header>
 
     <div class="tabs">
-      <button class="tab-btn active" data-tab="calc">
+      <button class="tab-btn active" data-tab="dashboard">
+        <span class="marquee-box"><span class="marquee-inner">Обзор</span></span>
+      </button>
+      <button class="tab-btn" data-tab="calc">
         <span class="marquee-box"><span class="marquee-inner">Калькулятор</span></span>
       </button>
       <button class="tab-btn" data-tab="invest">
@@ -459,8 +462,54 @@
       </button>
     </div>
 
+    <!-- ГЛАВНАЯ ПАНЕЛЬ -->
+    <section class="glass-card" id="tab-dashboard">
+      <h2 class="card-title">Финансовый обзор</h2>
+      <div class="result-grid" style="margin-top:0;">
+        <div class="stat">
+          <div class="stat-label">Стоимость холда (рынок)</div>
+          <div class="stat-value" id="dashGross">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">На руки после комиссии</div>
+          <div class="stat-value good" id="dashNet">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Профит холда</div>
+          <div class="stat-value" id="dashHoldProfit">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Профит флипов</div>
+          <div class="stat-value" id="dashFlipProfit">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Предметов в холде</div>
+          <div class="stat-value" id="dashQty">0</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Общий банк с холдом</div>
+          <div class="stat-value" id="dashBank">0.00 G</div>
+        </div>
+      </div>
+      <div class="goal-card" style="margin-top:12px;">
+        <div class="item-sub">Прогресс до ближайшей цели</div>
+        <div class="item-title" id="dashGoalName" style="margin-top:4px;">Цель не добавлена</div>
+        <div class="progress-wrap"><div class="progress-bar" id="dashGoalProgress"></div></div>
+        <div class="goal-meta"><span id="dashGoalPct">0%</span><span id="dashGoalLeft">Добавь цель во вкладке «Цели»</span></div>
+      </div>
+      <div style="margin-top:16px;">
+        <h2 class="card-title">Самые дорогие позиции</h2>
+        <div class="list" id="dashTopItems"></div>
+      </div>
+      <div style="margin-top:16px;">
+        <h2 class="card-title">Последние сделки</h2>
+        <div class="list" id="dashRecentDeals"></div>
+      </div>
+      <div class="item-sub" style="margin-top:12px;">Все суммы учитывают комиссию продажи 20%, где это применимо. Данные берутся из твоего текущего холда и истории.</div>
+    </section>
+
     <!-- КАЛЬКУЛЯТОР -->
-    <section class="glass-card" id="tab-calc">
+    <section class="glass-card hidden" id="tab-calc">
       <h2 class="card-title">Флип и комиссия 20%</h2>
       <div style="margin-bottom: 10px;">
         <label for="dealName">Название скина / предмета (необязательно)</label>
@@ -718,9 +767,10 @@
         document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         const target = btn.dataset.tab;
-        ['calc', 'invest', 'history', 'goals', 'forecast'].forEach((t) => {
+        ['dashboard', 'calc', 'invest', 'history', 'goals', 'forecast'].forEach((t) => {
           document.getElementById(`tab-${t}`).classList.toggle('hidden', target !== t);
         });
+        if (target === 'dashboard') renderDashboard();
         if (target === 'goals') renderGoals();
         if (target === 'forecast') {
           syncForecastGoalSelect();
@@ -747,6 +797,68 @@
       }
     }
     let priceHistory = getJSON('neo_price_history', {});
+    // --- Главная панель ---
+    const money = (value) => `${(Number(value) || 0).toFixed(2)} G`;
+    const safeText = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+    function renderDashboard() {
+      const gross = investments.reduce((sum, p) => sum + (Number(p.market) || 0) * (Number(p.qty) || 0), 0);
+      const holdNet = getHoldTotals().totalNet;
+      const holdProfit = getHoldTotals().totalProfit;
+      const flipProfit = deals.reduce((sum, d) => sum + (Number(d.profit) || 0), 0);
+      const qty = investments.reduce((sum, p) => sum + (Number(p.qty) || 0), 0);
+      const bank = getAvailableBank().total;
+      document.getElementById('dashGross').textContent = money(gross);
+      document.getElementById('dashNet').textContent = money(holdNet);
+      const hp = document.getElementById('dashHoldProfit');
+      hp.textContent = (holdProfit >= 0 ? '+' : '') + money(holdProfit);
+      hp.className = 'stat-value ' + (holdProfit > 0 ? 'good' : holdProfit < 0 ? 'bad' : '');
+      const fp = document.getElementById('dashFlipProfit');
+      fp.textContent = (flipProfit >= 0 ? '+' : '') + money(flipProfit);
+      fp.className = 'stat-value ' + (flipProfit > 0 ? 'good' : flipProfit < 0 ? 'bad' : '');
+      document.getElementById('dashQty').textContent = qty.toLocaleString('ru-RU');
+      document.getElementById('dashBank').textContent = money(bank);
+
+      const goal = [...goals].sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0))[0];
+      const goalName = document.getElementById('dashGoalName');
+      const goalPct = document.getElementById('dashGoalPct');
+      const goalLeft = document.getElementById('dashGoalLeft');
+      const goalBar = document.getElementById('dashGoalProgress');
+      if (goal) {
+        const pct = goal.price > 0 ? Math.min(100, bank / goal.price * 100) : 0;
+        goalName.textContent = goal.name;
+        goalPct.textContent = pct.toFixed(1) + '%';
+        goalLeft.textContent = bank >= goal.price ? 'Цель достигнута!' : 'Осталось: ' + money(goal.price - bank);
+        goalBar.style.width = pct.toFixed(1) + '%';
+      } else {
+        goalName.textContent = 'Цель не добавлена';
+        goalPct.textContent = '0%';
+        goalLeft.textContent = 'Добавь цель во вкладке «Цели»';
+        goalBar.style.width = '0%';
+      }
+
+      const topEl = document.getElementById('dashTopItems');
+      const top = [...investments].sort((a, b) => (b.market * b.qty) - (a.market * a.qty)).slice(0, 5);
+      topEl.innerHTML = top.length ? top.map((p) => `
+        <div class="item">
+          <div class="item-main">
+            <div class="item-title">${safeText(p.item)} × ${Number(p.qty) || 0}</div>
+            <div class="item-sub">${safeText(p.account)} · ${money((Number(p.market) || 0) * (Number(p.qty) || 0))} по рынку</div>
+          </div>
+          <div class="item-right"><div class="stat-value">${money((Number(p.market) || 0) * (Number(p.qty) || 0) * 0.8)}</div><div class="item-sub">чистыми</div></div>
+        </div>`).join('') : '<div class="empty">Добавь предметы во вкладке «Инвестиции».</div>';
+
+      const recentEl = document.getElementById('dashRecentDeals');
+      const recent = deals.slice(0, 5);
+      recentEl.innerHTML = recent.length ? recent.map((d) => {
+        const profit = Number(d.profit) || 0;
+        const cls = profit > 0 ? 'good' : profit < 0 ? 'bad' : '';
+        const date = d.date ? new Date(d.date).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) : '';
+        return `<div class="item"><div class="item-main"><div class="item-title">${safeText(d.name || 'Сделка')}</div><div class="item-sub">${date} · ${Number(d.qty) || 1} шт.</div></div><div class="item-right"><div class="stat-value ${cls}">${profit >= 0 ? '+' : ''}${money(profit)}</div></div></div>`;
+      }).join('') : '<div class="empty">Сохранённых сделок пока нет.</div>';
+    }
+
 
     // --- Калькулятор ---
     const dealNameEl = document.getElementById('dealName');
@@ -794,6 +906,7 @@
       setJSON('neo_deals', deals);
       dealNameEl.value = '';
       renderHistory();
+      renderDashboard();
     });
 
     // --- Инвестиции ---
@@ -866,6 +979,7 @@
       renderInvestments();
       renderGoals();
       updateForecast();
+      renderDashboard();
     };
 
     document.getElementById('addInvBtn').addEventListener('click', () => {
@@ -880,6 +994,7 @@
       renderInvestments();
       renderGoals();
       updateForecast();
+      renderDashboard();
     });
 
     // --- История ---
@@ -926,6 +1041,7 @@
       deals = deals.filter((d) => d.id !== id);
       setJSON('neo_deals', deals);
       renderHistory();
+      renderDashboard();
     };
 
     document.getElementById('clearHistoryBtn').addEventListener('click', () => {
@@ -933,6 +1049,7 @@
       deals = [];
       setJSON('neo_deals', deals);
       renderHistory();
+      renderDashboard();
     });
 
     // --- Цели ---
@@ -993,6 +1110,7 @@
       setJSON('neo_goals_list', goals);
       renderGoals();
       updateForecast();
+      renderDashboard();
     };
 
     document.getElementById('addGoalBtn').addEventListener('click', () => {
@@ -1004,13 +1122,14 @@
       newGoalNameEl.value = '';
       newGoalPriceEl.value = '';
       renderGoals();
+      renderDashboard();
     });
 
     curEl.value = localStorage.getItem('neo_current') || '';
     const incSaved = localStorage.getItem('neo_include_hold');
     includeHoldEl.checked = incSaved === null ? true : incSaved === '1';
-    curEl.addEventListener('input', () => { renderGoals(); updateForecast(); });
-    includeHoldEl.addEventListener('change', () => { renderGoals(); updateForecast(); });
+    curEl.addEventListener('input', () => { renderGoals(); updateForecast(); renderDashboard(); });
+    includeHoldEl.addEventListener('change', () => { renderGoals(); updateForecast(); renderDashboard(); });
 
     // --- Прогноз по месяцам ---
     const fcItemNameEl = document.getElementById('fcItemName');
@@ -1192,6 +1311,7 @@
     fcTargetGoalEl.addEventListener('change', updateForecast);
 
     updateCalc();
+    renderDashboard();
     renderInvestments();
     renderHistory();
     renderGoals();
