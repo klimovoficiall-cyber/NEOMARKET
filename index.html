@@ -1137,6 +1137,7 @@
 
       if (!investments.length) {
         invListEl.innerHTML = '<div class="empty">Пока пусто. Добавь контейнеры с основы или твинков.</div>';
+        if (typeof renderGoalForecast === 'function') renderGoalForecast();
         return;
       }
 
@@ -1158,6 +1159,7 @@
         `;
       }).join('');
       requestAnimationFrame(refreshMarquees);
+      if (typeof renderGoalForecast === 'function') renderGoalForecast();
     }
 
     window.removeInv = (id) => {
@@ -1310,14 +1312,15 @@
       newGoalNameEl.value = '';
       newGoalPriceEl.value = '';
       renderGoals();
+      renderGoalForecast();
       renderDashboard();
     });
 
     curEl.value = localStorage.getItem('neo_current') || '';
     const incSaved = localStorage.getItem('neo_include_hold');
     includeHoldEl.checked = incSaved === null ? true : incSaved === '1';
-    curEl.addEventListener('input', () => { renderGoals(); updateForecast(); renderDashboard(); });
-    includeHoldEl.addEventListener('change', () => { renderGoals(); updateForecast(); renderDashboard(); });
+    curEl.addEventListener('input', () => { renderGoals(); updateForecast(); renderGoalForecast(); renderDashboard(); });
+    includeHoldEl.addEventListener('change', () => { renderGoals(); updateForecast(); renderGoalForecast(); renderDashboard(); });
 
     // --- Прогноз по месяцам ---
     const fcItemNameEl = document.getElementById('fcItemName');
@@ -1681,14 +1684,14 @@
       ).join('') : '<div class="empty">Добавь предметы во вкладке «Инвестиции».</div>';
 
       if (gap > 0 && holdNet > 0) {
-        const normalized = value => String(value || '').toLowerCase().normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9а-яё]+/gi, ' ').trim();
+        const normalized = value => String(value || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9а-яё]+/gi, ' ').trim();
         const monthly = new Map();
         const weights = new Map();
         investments.forEach(p => {
           const key = normalized(p.item);
           const catalogItem = marketCatalog.find(x => normalized(x.name) === key);
           const history = catalogItem && marketHistory && marketHistory.items ? marketHistory.items[catalogItem.id] : null;
-          const points = history && Array.isArray(history.history) ? history.history.filter(x => x && /^\\d{4}-\\d{2}$/.test(x.month) && Number(x.price) > 0).sort((a,b) => a.month.localeCompare(b.month)) : [];
+          const points = history && Array.isArray(history.history) ? history.history.filter(x => x && /^\d{4}-\d{2}$/.test(x.month) && Number(x.price) > 0).sort((a,b) => a.month.localeCompare(b.month)) : [];
           const returns = new Map();
           for (let i=1;i<points.length;i++) {
             const prev = points[i-1], next = points[i];
@@ -1747,6 +1750,7 @@
       if(cached && !force && Date.now()-cached.savedAt<6*60*60*1000) {
         marketCatalog=cached.catalog||[]; marketFeed=cached.feed||null; marketHistory=cached.history||null;
         marketPopulate();
+        renderGoalForecast();
       }
       marketStatusEl.textContent='Обновляем котировки и историю…';
       try {
@@ -1763,6 +1767,7 @@
         if(history) marketHistory=history;
         setJSON(marketCacheKey,{savedAt:Date.now(),catalog:marketCatalog,feed:marketFeed,history:marketHistory});
         marketPopulate();
+        renderGoalForecast();
         const historyState=marketHistory?'история загружена':'история появится после первого запуска обновления данных в GitHub';
         marketStatusEl.textContent='Котировки обновлены · '+(feed.updated?new Date(feed.updated).toLocaleString('ru-RU'):'дата неизвестна')+' · '+historyState;
       } catch(error) {
