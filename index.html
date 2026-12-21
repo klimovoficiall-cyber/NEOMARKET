@@ -714,7 +714,9 @@
         </div>
         <div class="item-sub" id="marketDataStatus" style="margin-top:8px;">Подключаем источники цен…</div>
         <div style="margin-top:12px;">
-          <label for="marketItemSelect">Предмет из твоего холда</label>
+          <label for="marketItemSearch">Найти предмет · весь каталог, твой холд сверху</label>
+          <input id="marketItemSearch" type="search" placeholder="Например, AWM Winter Sport" style="margin-bottom:8px;">
+          <label for="marketItemSelect">Предмет</label>
           <select id="marketItemSelect"><option value="">Загружаем каталог…</option></select>
         </div>
         <div class="row" style="margin-top:10px;">
@@ -1523,7 +1525,7 @@
       if (!target || target <= 0) return {text:'Задай целевую цену',detail:'Укажи цену, до которой хочешь оценить движение предмета.'};
       if (!currentPrice || currentPrice <= 0) return {text:'Нет актуальной цены',detail:'Не удалось получить свежую котировку. Прогноз пока не рассчитывается.'};
       if (currentPrice >= target) return {text:'Цель достигнута',detail:'Актуальная котировка уже не ниже заданной цены.'};
-      if (points.length < 6) return {text:'Недостаточно данных',detail:'Для прогноза нужно хотя бы 6 месячных точек истории.'};
+      if (points.length < 6) return {text:'Пока мало истории',detail:'Сейчас доступно '+points.length+' месячных точек. Для расчёта тренда нужно хотя бы 6. Если у предмета нет старой истории, NEOMARKET будет накапливать её по одной новой котировке в месяц.'};
 
       // Считаем месячные логарифмические доходности по реальной истории.
       // Используем последние 12 интервалов, чтобы старые режимы рынка не доминировали.
@@ -1533,7 +1535,7 @@
         const a = Number(tail[i - 1].price), b = Number(tail[i].price);
         if (a > 0 && b > 0) changes.push(Math.log(b / a));
       }
-      if (changes.length < 5) return {text:'Недостаточно данных',detail:'В истории мало последовательных месячных наблюдений.'};
+      if (changes.length < 5) return {text:'Пока мало истории',detail:'Есть только '+points.length+' месячных точек. Нужно минимум 6 последовательных наблюдений; новые месячные цены будут добавляться автоматически.'};
 
       const sorted = [...changes].sort((a,b)=>a-b);
       const median = sorted[Math.floor(sorted.length / 2)];
@@ -1591,12 +1593,16 @@
     }
     function marketPopulate() {
       const old=marketSelectEl.value;
-      const names=investments.map(p=>p.item).filter(Boolean);
-      const matched=marketCatalog.filter(item=>names.some(name=>marketNorm(name)===marketNorm(item.name)));
-      const list=matched.length ? matched : marketCatalog;
-      marketSelectEl.innerHTML='<option value="">Выбери предмет…</option>'+list.map(x=>'<option value="'+safeText(x.id)+'">'+safeText(x.name)+'</option>').join('');
+      const query=marketNorm(document.getElementById('marketItemSearch').value);
+      const names=investments.map(p=>marketNorm(p.item)).filter(Boolean);
+      const list=marketCatalog
+        .map(item=>({...item, inHold:names.includes(marketNorm(item.name))}))
+        .filter(item=>!query || marketNorm(item.name).includes(query))
+        .sort((a,b)=>(Number(b.inHold)-Number(a.inHold)) || a.name.localeCompare(b.name,'ru'));
+      marketSelectEl.innerHTML='<option value="">Выбери предмет… ('+list.length+')</option>'+list.map(x=>'<option value="'+safeText(x.id)+'">'+(x.inHold?'★ ':'')+safeText(x.name)+'</option>').join('');
       if(list.some(x=>x.id===old)) marketSelectEl.value=old;
-      else if(list.length) marketSelectEl.value=list[0].id;
+      else if(!query && list.length) marketSelectEl.value=list[0].id;
+      else marketSelectEl.value='';
       marketRender();
     }
     async function marketLoad(force=false) {
@@ -1628,6 +1634,7 @@
       }
     }
     marketSelectEl.addEventListener('change',marketRender);
+    document.getElementById('marketItemSearch').addEventListener('input',marketPopulate);
     document.getElementById('marketTargetPrice').addEventListener('input',()=>{ const id=marketSelectEl.value; if(id){const targets=getJSON('neo_market_targets',{});targets[id]=document.getElementById('marketTargetPrice').value;setJSON('neo_market_targets',targets);} marketRender(); });
     document.getElementById('marketRefreshBtn').addEventListener('click',()=>marketLoad(true));
     const legacyForecast = updateLegacyForecast;
