@@ -1540,6 +1540,9 @@
     }
     function marketRender() {
       const selectedId=marketSelectEl.value;
+      const targetInput=document.getElementById('marketTargetPrice');
+      const savedTargets=getJSON('neo_market_targets',{});
+      if(document.activeElement!==targetInput) targetInput.value=selectedId ? (savedTargets[selectedId] || '') : '';
       const item=marketCatalog.find(x=>x.id===selectedId);
       const current=item && marketFeed && marketFeed.prices ? marketPrice(marketFeed.prices[item.id]) : null;
       const historyItem=item && marketHistory && marketHistory.items ? marketHistory.items[item.id] : null;
@@ -1562,7 +1565,7 @@
       const old=marketSelectEl.value;
       const names=investments.map(p=>p.item).filter(Boolean);
       const matched=marketCatalog.filter(item=>names.some(name=>marketNorm(name)===marketNorm(item.name)));
-      const list=matched.length ? matched : marketCatalog.slice(0,100);
+      const list=matched.length ? matched : marketCatalog;
       marketSelectEl.innerHTML='<option value="">Выбери предмет…</option>'+list.map(x=>'<option value="'+safeText(x.id)+'">'+safeText(x.name)+'</option>').join('');
       if(list.some(x=>x.id===old)) marketSelectEl.value=old;
       else if(list.length) marketSelectEl.value=list[0].id;
@@ -1597,7 +1600,7 @@
       }
     }
     marketSelectEl.addEventListener('change',marketRender);
-    document.getElementById('marketTargetPrice').addEventListener('input',marketRender);
+    document.getElementById('marketTargetPrice').addEventListener('input',()=>{ const id=marketSelectEl.value; if(id){const targets=getJSON('neo_market_targets',{});targets[id]=document.getElementById('marketTargetPrice').value;setJSON('neo_market_targets',targets);} marketRender(); });
     document.getElementById('marketRefreshBtn').addEventListener('click',()=>marketLoad(true));
     const legacyForecast = updateLegacyForecast;
     function updateForecast() {
