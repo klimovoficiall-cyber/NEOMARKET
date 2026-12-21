@@ -613,31 +613,8 @@
 
     <!-- ПРОГНОЗ ДОСТИЖЕНИЯ ЦЕЛИ -->
     <section class="glass-card hidden" id="tab-goalforecast">
-      <h2 class="card-title">Прогноз достижения цели</h2>
-      <div class="goal-card">
-        <label for="goalForecastSelect">Какую цель рассчитываем?</label>
-        <select id="goalForecastSelect"><option value="">Сначала добавь цель</option></select>
-        <div class="result-grid">
-          <div class="stat"><div class="stat-label">Сейчас доступно</div><div class="stat-value good" id="goalForecastCurrent">—</div></div>
-          <div class="stat"><div class="stat-label">Не хватает</div><div class="stat-value" id="goalForecastGap">—</div></div>
-          <div class="stat"><div class="stat-label">Нужно получить с холда</div><div class="stat-value" id="goalForecastNeededHold">—</div></div>
-          <div class="stat"><div class="stat-label">Рост холда до цели</div><div class="stat-value" id="goalForecastGrowth">—</div></div>
-        </div>
-      </div>
-      <div class="stat" style="margin-top:12px;">
-        <div class="stat-label">Ориентировочная дата достижения</div>
-        <div class="stat-value" id="goalForecastDate">Добавь цель и предметы в холд</div>
-        <div class="item-sub" id="goalForecastDateNote" style="margin-top:5px;">Расчёт использует историю цен твоих предметов, если она доступна.</div>
-      </div>
-      <div style="margin-top:14px;">
-        <h2 class="card-title">До какой цены должны вырасти предметы</h2>
-        <div class="list" id="goalForecastItems"></div>
-      </div>
-      <div class="item-sub" style="margin-top:12px;">Расчёт предполагает пропорциональный рост текущих цен предметов и учитывает комиссию продажи 20%. Дата — ориентир по исторической динамике, не гарантия.</div>
-
-
-      <div style="margin-top:20px;padding-top:16px;border-top:1px solid rgba(255,255,255,.1);">
-        <h2 class="card-title">Мои цели</h2>
+      <div style="margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid rgba(255,255,255,.1);">
+        <h2 class="card-title">Создай и настрой цель</h2>
       <div class="row">
         <div>
           <label for="currentGold">Баланс на руках (G)</label>
@@ -670,6 +647,33 @@
 
       <div class="list" id="goalsList"></div>
       </div>
+ 
+
+    <section class="glass-card hidden" id="tab-goalforecast">
+      <h2 class="card-title">Прогноз достижения</h2>
+      <div class="goal-card">
+        <label for="goalForecastSelect">Какую цель рассчитываем?</label>
+        <select id="goalForecastSelect"><option value="">Сначала создай цель выше</option></select>
+        <div class="result-grid">
+          <div class="stat"><div class="stat-label">Сейчас доступно</div><div class="stat-value good" id="goalForecastCurrent">—</div></div>
+          <div class="stat"><div class="stat-label">Не хватает</div><div class="stat-value" id="goalForecastGap">—</div></div>
+          <div class="stat"><div class="stat-label">Нужно получить с холда</div><div class="stat-value" id="goalForecastNeededHold">—</div></div>
+          <div class="stat"><div class="stat-label">Рост холда до цели</div><div class="stat-value" id="goalForecastGrowth">—</div></div>
+        </div>
+      </div>
+      <div class="stat" style="margin-top:12px;">
+        <div class="stat-label">Ориентировочная дата достижения</div>
+        <div class="stat-value" id="goalForecastDate">Добавь цель и предметы в холд</div>
+        <div class="item-sub" id="goalForecastDateNote" style="margin-top:5px;">Расчёт использует историю цен твоих предметов, если она доступна.</div>
+      </div>
+      <div style="margin-top:14px;">
+        <h2 class="card-title">До какой цены должны вырасти предметы</h2>
+        <div class="list" id="goalForecastItems"></div>
+      </div>
+      <div class="item-sub" style="margin-top:12px;">Расчёт предполагает пропорциональный рост текущих цен предметов и учитывает комиссию продажи 20%. Дата — ориентир по исторической динамике, не гарантия.</div>
+
+
+   </section>
     </section>
 
     <!-- ИНВЕСТИЦИИ / ХОЛД -->
