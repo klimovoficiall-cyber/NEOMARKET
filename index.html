@@ -537,8 +537,11 @@
       <button class="tab-btn" data-tab="history">
         <span class="marquee-box"><span class="marquee-inner">История</span></span>
       </button>
+      <button class="tab-btn" data-tab="goalplan">
+        <span class="marquee-box"><span class="marquee-inner">Прогноз цели</span></span>
+      </button>
       <button class="tab-btn" data-tab="forecast">
-        <span class="marquee-box"><span class="marquee-inner">Прогноз</span></span>
+        <span class="marquee-box"><span class="marquee-inner">Рынок</span></span>
       </button>
     </div>
 
@@ -613,47 +616,29 @@
 
     <!-- ПРОГНОЗ ДОСТИЖЕНИЯ ЦЕЛИ -->
     <section class="glass-card hidden" id="tab-goalforecast">
-      <div style="margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid rgba(255,255,255,.1);">
-        <h2 class="card-title">Создай и настрой цель</h2>
+      <h2 class="card-title">Создай и настрой цель</h2>
       <div class="row">
-        <div>
-          <label for="currentGold">Баланс на руках (G)</label>
-          <input type="number" id="currentGold" inputmode="decimal" placeholder="0.00" step="0.01" />
-        </div>
-        <div style="display:flex; align-items:flex-end;">
-          <label class="toggle-row" style="width:100%; margin:0; padding:11px 12px; border-radius:14px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); cursor:pointer;">
-            <span style="font-size:0.74rem;">+ холд (−20%)</span>
-            <input type="checkbox" id="includeHold" checked style="width:17px; height:17px; flex-shrink:0;" />
+        <div><label for="currentGold">Баланс на руках (G)</label><input type="number" id="currentGold" inputmode="decimal" placeholder="0.00" step="0.01" /></div>
+        <div style="display:flex;align-items:flex-end;">
+          <label class="toggle-row" style="width:100%;margin:0;padding:11px 12px;border-radius:14px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);cursor:pointer;">
+            <span style="font-size:0.74rem;">+ холд (−20%)</span><input type="checkbox" id="includeHold" checked style="width:17px;height:17px;flex-shrink:0;" />
           </label>
         </div>
       </div>
-
-      <div class="stat" style="margin-bottom: 12px;">
-        <div class="stat-label">Общий доступный банк</div>
-        <div class="stat-value good" id="goalsTotalBank">0.00 G</div>
-      </div>
-
+      <div class="stat" style="margin-bottom:12px;"><div class="stat-label">Общий доступный банк</div><div class="stat-value good" id="goalsTotalBank">0.00 G</div></div>
       <div class="row">
-        <div>
-          <label for="newGoalName">Название новой цели</label>
-          <input type="text" id="newGoalName" placeholder="Например, Mantis Genesis" />
-        </div>
-        <div>
-          <label for="newGoalPrice">Цена цели (G)</label>
-          <input type="number" id="newGoalPrice" inputmode="decimal" placeholder="0.00" step="0.01" />
-        </div>
+        <div><label for="newGoalName">Название новой цели</label><input type="text" id="newGoalName" placeholder="Например, Mantis Genesis" /></div>
+        <div><label for="newGoalPrice">Цена цели (G)</label><input type="number" id="newGoalPrice" inputmode="decimal" placeholder="0.00" step="0.01" /></div>
       </div>
       <button class="btn" id="addGoalBtn">+ Добавить цель</button>
-
       <div class="list" id="goalsList"></div>
-      </div>
- 
+    </section>
 
-    <section class="glass-card hidden" id="tab-goalforecast">
-      <h2 class="card-title">Прогноз достижения</h2>
+    <section class="glass-card hidden" id="tab-goalplan">
+      <h2 class="card-title">Прогноз достижения цели</h2>
       <div class="goal-card">
         <label for="goalForecastSelect">Какую цель рассчитываем?</label>
-        <select id="goalForecastSelect"><option value="">Сначала создай цель выше</option></select>
+        <select id="goalForecastSelect"><option value="">Сначала создай цель во вкладке «Цель»</option></select>
         <div class="result-grid">
           <div class="stat"><div class="stat-label">Сейчас доступно</div><div class="stat-value good" id="goalForecastCurrent">—</div></div>
           <div class="stat"><div class="stat-label">Не хватает</div><div class="stat-value" id="goalForecastGap">—</div></div>
@@ -666,14 +651,8 @@
         <div class="stat-value" id="goalForecastDate">Добавь цель и предметы в холд</div>
         <div class="item-sub" id="goalForecastDateNote" style="margin-top:5px;">Расчёт использует историю цен твоих предметов, если она доступна.</div>
       </div>
-      <div style="margin-top:14px;">
-        <h2 class="card-title">До какой цены должны вырасти предметы</h2>
-        <div class="list" id="goalForecastItems"></div>
-      </div>
+      <div style="margin-top:14px;"><h2 class="card-title">До какой цены должны вырасти предметы</h2><div class="list" id="goalForecastItems"></div></div>
       <div class="item-sub" style="margin-top:12px;">Расчёт предполагает пропорциональный рост текущих цен предметов и учитывает комиссию продажи 20%. Дата — ориентир по исторической динамике, не гарантия.</div>
-
-
-   </section>
     </section>
 
     <!-- ИНВЕСТИЦИИ / ХОЛД -->
@@ -902,7 +881,8 @@
           document.getElementById(`tab-${t}`).classList.toggle('hidden', target !== t);
         });
         if (target === 'dashboard') renderDashboard();
-        if (target === 'goalforecast') renderGoalForecast();
+        if (target === 'goalforecast') renderGoals();
+        if (target === 'goalplan') renderGoalForecast();
         if (target === 'goals') renderGoals();
         if (target === 'forecast') {
           syncForecastGoalSelect();
