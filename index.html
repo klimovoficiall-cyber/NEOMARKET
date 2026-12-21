@@ -707,6 +707,30 @@
     <section class="glass-card hidden" id="tab-forecast">
       <h2 class="card-title">Прогноз по цене предметов</h2>
 
+      <div class="goal-card" id="marketAnalyticsCard" style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div class="card-title" style="margin:0;">Автоаналитика рынка</div>
+          <button class="btn-ghost" id="marketRefreshBtn" style="width:auto;padding:7px 10px;font-size:.75rem;">Обновить</button>
+        </div>
+        <div class="item-sub" id="marketDataStatus" style="margin-top:8px;">Подключаем источники цен…</div>
+        <div style="margin-top:12px;">
+          <label for="marketItemSelect">Предмет из твоего холда</label>
+          <select id="marketItemSelect"><option value="">Загружаем каталог…</option></select>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <div><label>Текущая цена</label><div class="stat-value" id="marketCurrentPrice">—</div></div>
+          <div><label>Изменение между последними точками</label><div class="stat-value" id="marketChange30">—</div></div>
+        </div>
+        <div class="row">
+          <div><label>Целевая цена за 1 шт. (G)</label><input id="marketTargetPrice" type="number" min="0.01" step="0.01" placeholder="Например, 500"></div>
+          <div><label>Прогноз достижения</label><div class="stat-value" id="marketTargetForecast">—</div></div>
+        </div>
+        <div class="capital-chart-wrap"><svg id="marketPriceChart" class="capital-chart" viewBox="0 0 320 150" role="img" aria-label="История цены предмета"></svg></div>
+        <div class="item-sub" id="marketForecastDetails" style="margin-top:8px;">Выбери предмет, чтобы увидеть историю и прогноз.</div>
+        <div class="item-sub" id="marketSourceNote" style="margin-top:8px;">Источники: публичные фанатские трекеры Standoff 2. Неофициальные данные.</div>
+      </div>
+
+
       <div style="margin-bottom:10px;">
         <label for="fcItemName">Предмет (из холда или свой)</label>
         <input type="text" id="fcItemName" list="fcPresets" placeholder="Например, Jumble Rumble" />
@@ -1331,7 +1355,7 @@
       return { sorted, first, last, diffMonths, absMonthly, pctMonthly };
     }
 
-    function updateForecast() {
+    function updateLegacyForecast() {
       const selectedName = fcItemNameEl.value.trim();
       const itemNames = Object.keys(priceHistory);
       const activeName = selectedName && priceHistory[selectedName] ? selectedName : itemNames[0] || '';
@@ -1452,6 +1476,167 @@
 
     [fcItemNameEl, fcTargetGoalEl, fcQtyEl].forEach((el) => el.addEventListener('input', updateForecast));
     fcTargetGoalEl.addEventListener('change', updateForecast);
+
+
+    // --- Автоматическая аналитика публичных цен ---
+    const MARKET_FEED_URL = 'https://raw.githubusercontent.com/AnatomikPerq/outfit-prices/data/prices.json';
+    const MARKET_SKINS_URL = 'https://raw.githubusercontent.com/AnatomikPerq/outfit-prices/main/skins.json';
+    const MARKET_HISTORY_URL = './data/market-history.json';
+    const marketSelectEl = document.getElementById('marketItemSelect');
+    const marketStatusEl = document.getElementById('marketDataStatus');
+    const marketCacheKey = 'neo_market_cache_v1';
+    let marketCatalog = [];
+    let marketFeed = null;
+    let marketHistory = null;
+    let marketLastUpdated = null;
+
+    function marketNorm(value) {
+      return String(value || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9а-яё]+/gi, '');
+    }
+    function marketPrice(value) {
+      const n = Number(value);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    }
+    function marketFmt(value) {
+      return value == null ? '—' : Number(value).toLocaleString('ru-RU', {maximumFractionDigits:2}) + ' G';
+    }
+    function marketPoints(item) {
+      return item && Array.isArray(item.history) ? item.history.filter(p => p && /^\d{4}-\d{2}$/.test(p.month) && marketPrice(p.price)).sort((a,b)=>a.month.localeCompare(b.month)) : [];
+    }
+    function marketDrawChart(points) {
+      const svg = document.getElementById('marketPriceChart');
+      if (!points.length) { svg.innerHTML = '<text x="160" y="76" text-anchor="middle" fill="rgba(243,245,250,.55)" font-size="11">История пока недоступна</text>'; return; }
+      const values = points.map(p=>Number(p.price));
+      const min = Math.min(...values), max = Math.max(...values);
+      const span = Math.max(1, max-min), left=12, right=308, top=12, bottom=124;
+      const coords = points.map((p,i)=>({x:left+(points.length===1?0:i*(right-left)/(points.length-1)),y:bottom-((p.price-min)/span)*(bottom-top)}));
+      const path = coords.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' ');
+      svg.innerHTML = '<path d="'+path+'" fill="none" stroke="#7aa7ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+coords[coords.length-1].x+'" cy="'+coords[coords.length-1].y+'" r="4" fill="#7aa7ff"/><text x="12" y="144" fill="rgba(243,245,250,.55)" font-size="9">'+points[0].month+'</text><text x="308" y="144" text-anchor="end" fill="rgba(243,245,250,.55)" font-size="9">'+points[points.length-1].month+'</text><text x="12" y="9" fill="rgba(243,245,250,.55)" font-size="9">'+marketFmt(max)+'</text>';
+    }
+    function marketTrend(points, months) {
+      const recent = points.slice(-months);
+      if (recent.length < 2) return null;
+      const first=recent[0].price, last=recent[recent.length-1].price;
+      return first > 0 ? (last/first-1)*100 : null;
+    }
+    function marketEstimate(points, target, currentPrice) {
+      if (!target || target <= 0) return {text:'Задай целевую цену',detail:'Укажи цену, до которой хочешь оценить движение предмета.'};
+      if (!currentPrice || currentPrice <= 0) return {text:'Нет актуальной цены',detail:'Не удалось получить свежую котировку. Прогноз пока не рассчитывается.'};
+      if (currentPrice >= target) return {text:'Цель достигнута',detail:'Актуальная котировка уже не ниже заданной цены.'};
+      if (points.length < 6) return {text:'Недостаточно данных',detail:'Для прогноза нужно хотя бы 6 месячных точек истории.'};
+
+      // Считаем месячные логарифмические доходности по реальной истории.
+      // Используем последние 12 интервалов, чтобы старые режимы рынка не доминировали.
+      const tail = points.slice(-13);
+      const changes = [];
+      for (let i = 1; i < tail.length; i++) {
+        const a = Number(tail[i - 1].price), b = Number(tail[i].price);
+        if (a > 0 && b > 0) changes.push(Math.log(b / a));
+      }
+      if (changes.length < 5) return {text:'Недостаточно данных',detail:'В истории мало последовательных месячных наблюдений.'};
+
+      const sorted = [...changes].sort((a,b)=>a-b);
+      const median = sorted[Math.floor(sorted.length / 2)];
+      const quantile = (arr, q) => arr[Math.min(arr.length - 1, Math.max(0, Math.floor((arr.length - 1) * q)))];
+      const q25 = quantile(sorted, 0.25);
+      const q75 = quantile(sorted, 0.75);
+      const monthsToTarget = rate => rate > 0 ? Math.ceil(Math.log(target / currentPrice) / rate) : null;
+      const baseMonths = monthsToTarget(median);
+      const optimisticMonths = monthsToTarget(q75);
+      const cautiousMonths = monthsToTarget(q25);
+      const confidence = points.length >= 24 ? 'выше средней' : points.length >= 12 ? 'средняя' : 'низкая';
+      const trendPct = (Math.exp(median) - 1) * 100;
+
+      if (baseMonths === null) {
+        return {
+          text:'Срок не оценивается',
+          detail:'Медианный темп истории не показывает устойчивого роста ('+trendPct.toFixed(1)+'%/мес.). Текущая цена используется как стартовая. Надёжность оценки: '+confidence+'.'
+        };
+      }
+
+      const date = new Date();
+      date.setDate(1);
+      date.setMonth(date.getMonth() + baseMonths);
+      const dateLabel = date.toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
+      const range = cautiousMonths === null
+        ? 'осторожный сценарий не показывает достижения цели'
+        : 'примерно '+Math.min(cautiousMonths, optimisticMonths || cautiousMonths)+'–'+Math.max(cautiousMonths, optimisticMonths || cautiousMonths)+' мес.';
+      return {
+        text:'~'+baseMonths+' мес.',
+        detail:'Базовый сценарий: '+dateLabel+'. Диапазон по историческим темпам: '+range+'. Медианный темп: '+(trendPct>=0?'+':'')+trendPct.toFixed(1)+'%/мес. Надёжность: '+confidence+' ('+points.length+' месячных точек). Расчёт основан на прошлой динамике и не гарантирует будущую цену.'
+      };
+    }
+    function marketRender() {
+      const selectedId=marketSelectEl.value;
+      const targetInput=document.getElementById('marketTargetPrice');
+      const savedTargets=getJSON('neo_market_targets',{});
+      if(document.activeElement!==targetInput) targetInput.value=selectedId ? (savedTargets[selectedId] || '') : '';
+      const item=marketCatalog.find(x=>x.id===selectedId);
+      const current=item && marketFeed && marketFeed.prices ? marketPrice(marketFeed.prices[item.id]) : null;
+      const historyItem=item && marketHistory && marketHistory.items ? marketHistory.items[item.id] : null;
+      const points=marketPoints(historyItem);
+      document.getElementById('marketCurrentPrice').textContent=marketFmt(current);
+      const change=marketTrend(points,2);
+      const changeEl=document.getElementById('marketChange30');
+      changeEl.textContent=change==null?'—':(change>=0?'+':'')+change.toFixed(1)+'%';
+      changeEl.className='stat-value '+(change>0?'good':change<0?'bad':'');
+      marketDrawChart(points);
+      const target=marketPrice(document.getElementById('marketTargetPrice').value);
+      const forecast=marketEstimate(points,target,current);
+      document.getElementById('marketTargetForecast').textContent=forecast.text;
+      document.getElementById('marketForecastDetails').textContent=forecast.detail;
+      const histDate=historyItem && historyItem.updated ? new Date(historyItem.updated).toLocaleDateString('ru-RU') : 'нет';
+      const currentDate=marketFeed && marketFeed.updated ? new Date(marketFeed.updated).toLocaleString('ru-RU') : 'неизвестно';
+      document.getElementById('marketSourceNote').textContent='Текущие цены: outfit-prices ('+currentDate+'). История: публичный Standoff 2 Market Tracker; точек: '+points.length+', последнее обновление набора: '+(marketHistory && marketHistory.updated ? new Date(marketHistory.updated).toLocaleDateString('ru-RU') : histDate)+'. Источники неофициальные.';
+    }
+    function marketPopulate() {
+      const old=marketSelectEl.value;
+      const names=investments.map(p=>p.item).filter(Boolean);
+      const matched=marketCatalog.filter(item=>names.some(name=>marketNorm(name)===marketNorm(item.name)));
+      const list=matched.length ? matched : marketCatalog;
+      marketSelectEl.innerHTML='<option value="">Выбери предмет…</option>'+list.map(x=>'<option value="'+safeText(x.id)+'">'+safeText(x.name)+'</option>').join('');
+      if(list.some(x=>x.id===old)) marketSelectEl.value=old;
+      else if(list.length) marketSelectEl.value=list[0].id;
+      marketRender();
+    }
+    async function marketLoad(force=false) {
+      const cached=getJSON(marketCacheKey,null);
+      if(cached && !force && Date.now()-cached.savedAt<6*60*60*1000) {
+        marketCatalog=cached.catalog||[]; marketFeed=cached.feed||null; marketHistory=cached.history||null;
+        marketPopulate();
+      }
+      marketStatusEl.textContent='Обновляем котировки и историю…';
+      try {
+        const responses=await Promise.all([
+          fetch(MARKET_FEED_URL,{cache:'no-store'}),
+          fetch(MARKET_SKINS_URL,{cache:'no-store'}),
+          fetch(MARKET_HISTORY_URL,{cache:'no-store'})
+        ]);
+        if(!responses[0].ok || !responses[1].ok) throw new Error('Источник текущих цен временно недоступен');
+        const feed=await responses[0].json(), skins=await responses[1].json();
+        let history=null;
+        if(responses[2].ok) history=await responses[2].json();
+        marketFeed=feed; marketCatalog=Array.isArray(skins)?skins:[];
+        if(history) marketHistory=history;
+        setJSON(marketCacheKey,{savedAt:Date.now(),catalog:marketCatalog,feed:marketFeed,history:marketHistory});
+        marketPopulate();
+        const historyState=marketHistory?'история загружена':'история появится после первого запуска обновления данных в GitHub';
+        marketStatusEl.textContent='Котировки обновлены · '+(feed.updated?new Date(feed.updated).toLocaleString('ru-RU'):'дата неизвестна')+' · '+historyState;
+      } catch(error) {
+        if(!marketFeed && cached) { marketCatalog=cached.catalog||[]; marketFeed=cached.feed||null; marketHistory=cached.history||null; marketPopulate(); }
+        marketStatusEl.textContent=marketFeed?'Не удалось обновить данные. Показан последний сохранённый снимок.':'Не удалось подключить источник: '+error.message;
+      }
+    }
+    marketSelectEl.addEventListener('change',marketRender);
+    document.getElementById('marketTargetPrice').addEventListener('input',()=>{ const id=marketSelectEl.value; if(id){const targets=getJSON('neo_market_targets',{});targets[id]=document.getElementById('marketTargetPrice').value;setJSON('neo_market_targets',targets);} marketRender(); });
+    document.getElementById('marketRefreshBtn').addEventListener('click',()=>marketLoad(true));
+    const legacyForecast = updateLegacyForecast;
+    function updateForecast() {
+      legacyForecast();
+      if(marketCatalog.length) marketPopulate();
+      else marketRender();
+    }
+    marketLoad();
 
     updateCalc();
     renderDashboard();
