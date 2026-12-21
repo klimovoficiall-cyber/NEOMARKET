@@ -1525,47 +1525,51 @@
       if (!target || target <= 0) return {text:'Задай целевую цену',detail:'Укажи цену, до которой хочешь оценить движение предмета.'};
       if (!currentPrice || currentPrice <= 0) return {text:'Нет актуальной цены',detail:'Не удалось получить свежую котировку. Прогноз пока не рассчитывается.'};
       if (currentPrice >= target) return {text:'Цель достигнута',detail:'Актуальная котировка уже не ниже заданной цены.'};
-      if (points.length < 6) return {text:'Пока мало истории',detail:'Сейчас доступно '+points.length+' месячных точек. Для расчёта тренда нужно хотя бы 6. Если у предмета нет старой истории, NEOMARKET будет накапливать её по одной новой котировке в месяц.'};
+      if (points.length < 6) return {text:'Пока мало истории',detail:'Доступно '+points.length+' месячных точек. Для сценарной оценки нужно хотя бы 6. Новые месячные цены будут добавляться автоматически.'};
 
-      // Считаем месячные логарифмические доходности по реальной истории.
-      // Используем последние 12 интервалов, чтобы старые режимы рынка не доминировали.
-      const tail = points.slice(-13);
-      const changes = [];
-      for (let i = 1; i < tail.length; i++) {
-        const a = Number(tail[i - 1].price), b = Number(tail[i].price);
-        if (a > 0 && b > 0) changes.push(Math.log(b / a));
+      const clean=points.map(p=>({month:p.month,price:Number(p.price)})).filter(p=>p.price>0).sort((a,b)=>a.month.localeCompare(b.month));
+      const changes=[];
+      for(let i=1;i<clean.length;i++){
+        const a=clean[i-1],b=clean[i];
+        const gap=(Number(b.month.slice(0,4))-Number(a.month.slice(0,4)))*12+(Number(b.month.slice(5,7))-Number(a.month.slice(5,7)));
+        if(gap===1) changes.push(Math.log(b.price/a.price));
       }
-      if (changes.length < 5) return {text:'Пока мало истории',detail:'Есть только '+points.length+' месячных точек. Нужно минимум 6 последовательных наблюдений; новые месячные цены будут добавляться автоматически.'};
+      if(changes.length<5) return {text:'Мало непрерывных данных',detail:'В истории '+clean.length+' точек, но между ними есть большие пропуски. Для оценки нужно минимум 5 последовательных месячных изменений.'};
 
-      const sorted = [...changes].sort((a,b)=>a-b);
-      const median = sorted[Math.floor(sorted.length / 2)];
-      const quantile = (arr, q) => arr[Math.min(arr.length - 1, Math.max(0, Math.floor((arr.length - 1) * q)))];
-      const q25 = quantile(sorted, 0.25);
-      const q75 = quantile(sorted, 0.75);
-      const monthsToTarget = rate => rate > 0 ? Math.ceil(Math.log(target / currentPrice) / rate) : null;
-      const baseMonths = monthsToTarget(median);
-      const optimisticMonths = monthsToTarget(q75);
-      const cautiousMonths = monthsToTarget(q25);
-      const confidence = points.length >= 24 ? 'выше средней' : points.length >= 12 ? 'средняя' : 'низкая';
-      const trendPct = (Math.exp(median) - 1) * 100;
-
-      if (baseMonths === null) {
-        return {
-          text:'Срок не оценивается',
-          detail:'Медианный темп истории не показывает устойчивого роста ('+trendPct.toFixed(1)+'%/мес.). Текущая цена используется как стартовая. Надёжность оценки: '+confidence+'.'
-        };
-      }
-
-      const date = new Date();
-      date.setDate(1);
-      date.setMonth(date.getMonth() + baseMonths);
-      const dateLabel = date.toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
-      const range = cautiousMonths === null
-        ? 'осторожный сценарий не показывает достижения цели'
-        : 'примерно '+Math.min(cautiousMonths, optimisticMonths || cautiousMonths)+'–'+Math.max(cautiousMonths, optimisticMonths || cautiousMonths)+' мес.';
+      const avg=arr=>arr.reduce((s,v)=>s+v,0)/arr.length;
+      const median=arr=>{const x=[...arr].sort((a,b)=>a-b);return x[Math.floor(x.length/2)];};
+      const pct=(arr,q)=>{const x=[...arr].sort((a,b)=>a-b);return x[Math.min(x.length-1,Math.floor((x.length-1)*q))];};
+      const trend=(n)=>{const x=changes.slice(-n);return x.length?((Math.exp(median(x))-1)*100):null;};
+      const t3=trend(3),t6=trend(6),t12=trend(12);
+      const sample=changes.slice(-12);
+      // Deterministic bootstrap: resample actual monthly returns, starting at today's quote.
+      let seed=Math.floor(currentPrice*100)+clean.length*7919+Math.floor(target*10);
+      const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+      const horizons=[1,3,6,12], simulations=1800, results={};
+      horizons.forEach(h=>{
+        const terminal=[];
+        let reached=0;
+        for(let s=0;s<simulations;s++){
+          let price=currentPrice,hit=false;
+          for(let m=1;m<=h;m++){
+            const r=sample[Math.floor(random()*sample.length)];
+            price*=Math.exp(Math.max(-1.5,Math.min(1.5,r)));
+            if(price>=target) hit=true;
+          }
+          terminal.push(price);
+          if(hit) reached++;
+        }
+        results[h]={prob:reached/simulations*100,low:pct(terminal,.1),mid:median(terminal),high:pct(terminal,.9)};
+      });
+      const confidence=clean.length>=36?'выше средней':clean.length>=18?'средняя':'предварительная';
+      const money=v=>v.toLocaleString('ru-RU',{maximumFractionDigits:1});
+      const line=h=>h+' мес.: '+results[h].prob.toFixed(0)+'% шанс касания цели · диапазон цены '+money(results[h].low)+'–'+money(results[h].high)+' G';
+      const recent='Тренд: 3 мес. '+(t3==null?'—':(t3>=0?'+':'')+t3.toFixed(1)+'%/мес.')+' · 6 мес. '+(t6==null?'—':(t6>=0?'+':'')+t6.toFixed(1)+'%/мес.')+' · 12 мес. '+(t12==null?'—':(t12>=0?'+':'')+t12.toFixed(1)+'%/мес.');
+      const best=results[12];
+      let label=best.prob>=70?'Высокая историческая частота':best.prob>=35?'Умеренная историческая частота':'Низкая историческая частота';
       return {
-        text:'~'+baseMonths+' мес.',
-        detail:'Базовый сценарий: '+dateLabel+'. Диапазон по историческим темпам: '+range+'. Медианный темп: '+(trendPct>=0?'+':'')+trendPct.toFixed(1)+'%/мес. Надёжность: '+confidence+' ('+points.length+' месячных точек). Расчёт основан на прошлой динамике и не гарантирует будущую цену.'
+        text:'Сценарная оценка',
+        detail:'Вероятность хотя бы раз коснуться '+money(target)+' G по историческим месячным колебаниям:\n'+horizons.map(line).join('\n')+'\n\n'+recent+'\nЧерез 12 мес. базовая медианная цена: '+money(best.mid)+' G; оптимистичный край: '+money(best.high)+' G; осторожный край: '+money(best.low)+' G. '+label+'. Надёжность: '+confidence+' ('+clean.length+' точек). Модель пересэмплирует прошлые изменения, не знает будущих событий и не гарантирует результат.';
       };
     }
     function marketRender() {
