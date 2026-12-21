@@ -719,7 +719,7 @@
         </div>
         <div class="row" style="margin-top:10px;">
           <div><label>Текущая цена</label><div class="stat-value" id="marketCurrentPrice">—</div></div>
-          <div><label>Изменение за 30 дней</label><div class="stat-value" id="marketChange30">—</div></div>
+          <div><label>Изменение за 2 последних месяца</label><div class="stat-value" id="marketChange30">—</div></div>
         </div>
         <div class="row">
           <div><label>Целевая цена за 1 шт. (G)</label><input id="marketTargetPrice" type="number" min="0.01" step="0.01" placeholder="Например, 500"></div>
@@ -1519,24 +1519,52 @@
       const first=recent[0].price, last=recent[recent.length-1].price;
       return first > 0 ? (last/first-1)*100 : null;
     }
-    function marketEstimate(points, target) {
-      if (points.length < 6 || !target || target <= 0) return {text:'Недостаточно данных',detail:'Для прогноза нужно хотя бы 6 месячных точек.'};
-      const tail=points.slice(-12), changes=[];
-      for(let i=1;i<tail.length;i++) if(tail[i-1].price>0 && tail[i].price>0) changes.push(Math.log(tail[i].price/tail[i-1].price));
-      if(changes.length<5) return {text:'Недостаточно данных',detail:'История слишком короткая для устойчивой оценки.'};
-      const sorted=[...changes].sort((a,b)=>a-b);
-      const median=sorted[Math.floor(sorted.length/2)];
-      const current=points[points.length-1].price;
-      if(current>=target) return {text:'Цель достигнута',detail:'Последняя историческая цена уже не ниже заданной отметки.'};
-      if(median<=0.002) return {text:'Срок не оценивается',detail:'Медианный месячный тренд не показывает устойчивого роста.'};
-      const monthsNeeded=Math.ceil(Math.log(target/current)/median);
-      const date=new Date(); date.setMonth(date.getMonth()+monthsNeeded);
-      const spread=sorted.length>2 ? Math.max(0.01, Math.abs(sorted[sorted.length-1]-sorted[0])) : 0.05;
-      const slow=Math.max(0.002,median-spread/2), fast=median+spread/2;
-      const slowMonths=Math.ceil(Math.log(target/current)/slow);
-      const fastMonths=Math.max(1,Math.ceil(Math.log(target/current)/Math.max(0.002,fast)));
-      const label=date.toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
-      return {text:'~'+monthsNeeded+' мес.',detail:'Базовая оценка: '+label+'. Диапазон сценариев: примерно '+Math.min(slowMonths,fastMonths)+'–'+Math.max(slowMonths,fastMonths)+' мес. Медианный темп последних точек: '+((Math.exp(median)-1)*100).toFixed(1)+'%/мес. Это статистическая оценка, не обещание роста.'};
+    function marketEstimate(points, target, currentPrice) {
+      if (!target || target <= 0) return {text:'Задай целевую цену',detail:'Укажи цену, до которой хочешь оценить движение предмета.'};
+      if (!currentPrice || currentPrice <= 0) return {text:'Нет актуальной цены',detail:'Не удалось получить свежую котировку. Прогноз пока не рассчитывается.'};
+      if (currentPrice >= target) return {text:'Цель достигнута',detail:'Актуальная котировка уже не ниже заданной цены.'};
+      if (points.length < 6) return {text:'Недостаточно данных',detail:'Для прогноза нужно хотя бы 6 месячных точек истории.'};
+
+      // Считаем месячные логарифмические доходности по реальной истории.
+      // Используем последние 12 интервалов, чтобы старые режимы рынка не доминировали.
+      const tail = points.slice(-13);
+      const changes = [];
+      for (let i = 1; i < tail.length; i++) {
+        const a = Number(tail[i - 1].price), b = Number(tail[i].price);
+        if (a > 0 && b > 0) changes.push(Math.log(b / a));
+      }
+      if (changes.length < 5) return {text:'Недостаточно данных',detail:'В истории мало последовательных месячных наблюдений.'};
+
+      const sorted = [...changes].sort((a,b)=>a-b);
+      const median = sorted[Math.floor(sorted.length / 2)];
+      const quantile = (arr, q) => arr[Math.min(arr.length - 1, Math.max(0, Math.floor((arr.length - 1) * q)))];
+      const q25 = quantile(sorted, 0.25);
+      const q75 = quantile(sorted, 0.75);
+      const monthsToTarget = rate => rate > 0 ? Math.ceil(Math.log(target / currentPrice) / rate) : null;
+      const baseMonths = monthsToTarget(median);
+      const optimisticMonths = monthsToTarget(q75);
+      const cautiousMonths = monthsToTarget(q25);
+      const confidence = points.length >= 24 ? 'выше средней' : points.length >= 12 ? 'средняя' : 'низкая';
+      const trendPct = (Math.exp(median) - 1) * 100;
+
+      if (baseMonths === null) {
+        return {
+          text:'Срок не оценивается',
+          detail:'Медианный темп истории не показывает устойчивого роста ('+trendPct.toFixed(1)+'%/мес.). Текущая цена используется как стартовая. Надёжность оценки: '+confidence+'.'
+        };
+      }
+
+      const date = new Date();
+      date.setDate(1);
+      date.setMonth(date.getMonth() + baseMonths);
+      const dateLabel = date.toLocaleDateString('ru-RU',{month:'long',year:'numeric'});
+      const range = cautiousMonths === null
+        ? 'осторожный сценарий не показывает достижения цели'
+        : 'примерно '+Math.min(cautiousMonths, optimisticMonths || cautiousMonths)+'–'+Math.max(cautiousMonths, optimisticMonths || cautiousMonths)+' мес.';
+      return {
+        text:'~'+baseMonths+' мес.',
+        detail:'Базовый сценарий: '+dateLabel+'. Диапазон по историческим темпам: '+range+'. Медианный темп: '+(trendPct>=0?'+':'')+trendPct.toFixed(1)+'%/мес. Надёжность: '+confidence+' ('+points.length+' месячных точек). Расчёт основан на прошлой динамике и не гарантирует будущую цену.'
+      };
     }
     function marketRender() {
       const selectedId=marketSelectEl.value;
@@ -1554,7 +1582,7 @@
       changeEl.className='stat-value '+(change>0?'good':change<0?'bad':'');
       marketDrawChart(points);
       const target=marketPrice(document.getElementById('marketTargetPrice').value);
-      const forecast=marketEstimate(points,target);
+      const forecast=marketEstimate(points,target,current);
       document.getElementById('marketTargetForecast').textContent=forecast.text;
       document.getElementById('marketForecastDetails').textContent=forecast.detail;
       const histDate=historyItem && historyItem.updated ? new Date(historyItem.updated).toLocaleDateString('ru-RU') : 'нет';
