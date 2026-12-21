@@ -1,0 +1,1731 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>NEOMARKET</title>
+  <meta name="theme-color" content="#090b12" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <style>
+    :root {
+      --bg: #090b12;
+      --glass: rgba(255, 255, 255, 0.065);
+      --glass-strong: rgba(255, 255, 255, 0.14);
+      --border: rgba(255, 255, 255, 0.16);
+      --highlight: rgba(255, 255, 255, 0.28);
+      --text: #f3f5fa;
+      --muted: rgba(243, 245, 250, 0.62);
+      --accent: #7aa7ff;
+      --accent-glow: rgba(122, 167, 255, 0.35);
+      --good: #5be4a8;
+      --bad: #ff7b89;
+      --radius: 24px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    body {
+      position: relative;
+      overflow-x: hidden;
+      padding: max(18px, env(safe-area-inset-top)) 14px max(34px, env(safe-area-inset-bottom));
+    }
+
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(75px);
+      opacity: 0.55;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .orb-1 { width: 260px; height: 260px; background: #2f5bff; top: -60px; left: -60px; }
+    .orb-2 { width: 240px; height: 240px; background: #8f3dff; bottom: 8%; right: -70px; }
+    .orb-3 { width: 180px; height: 180px; background: #00c2a8; top: 42%; left: 55%; opacity: 0.28; }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 500px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 4px;
+    }
+
+    .logo {
+      font-size: 1.32rem;
+      font-weight: 750;
+      letter-spacing: 0.08em;
+    }
+
+    .badge {
+      font-size: 0.72rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    /* Вкладки с плавной прокруткой текста внутри кнопки (marquee) */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 4px;
+      padding: 5px;
+      border-radius: 18px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 9px 6px;
+      border-radius: 13px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s;
+      overflow: hidden;
+      min-width: 0;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tab-btn.active {
+      background: var(--glass-strong);
+      color: var(--text);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+
+    /* Универсальный контейнер для авто-бегущей строки */
+    .marquee-box {
+      display: block;
+      width: 100%;
+      overflow: hidden;
+      white-space: nowrap;
+      position: relative;
+    }
+
+    .marquee-inner {
+      display: inline-block;
+      white-space: nowrap;
+      will-change: transform;
+    }
+
+    .marquee-box.scrolling {
+      mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 90%, transparent 100%);
+      text-align: left;
+    }
+
+    .marquee-box.scrolling .marquee-inner {
+      animation: neo-marquee var(--marquee-duration, 4s) ease-in-out infinite alternate;
+    }
+
+    @keyframes neo-marquee {
+      0%, 16% { transform: translateX(0); }
+      84%, 100% { transform: translateX(var(--marquee-shift, 0px)); }
+    }
+
+    .glass-card {
+      background: linear-gradient(
+        145deg,
+        rgba(255, 255, 255, 0.10),
+        rgba(255, 255, 255, 0.035)
+      );
+      border: 1px solid var(--border);
+      border-top-color: var(--highlight);
+      border-radius: var(--radius);
+      padding: 18px;
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      box-shadow:
+        0 18px 40px rgba(0, 0, 0, 0.38),
+        inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+
+    .card-title {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin: 0 0 12px;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .row-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+      overflow: hidden;
+    }
+
+    input[type="number"],
+    input[type="text"],
+    input[type="month"],
+    input[type="search"],
+    select {
+      width: 100%;
+      min-width: 0;
+      padding: 11px 12px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: rgba(8, 10, 18, 0.5);
+      color: var(--text);
+      font-size: 0.94rem;
+      font-weight: 600;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    select option {
+      background: #111524;
+      color: #f3f5fa;
+    }
+
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .btn {
+      width: 100%;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 0.88rem;
+      font-weight: 650;
+      color: #fff;
+      background: linear-gradient(135deg, rgba(91, 140, 255, 0.72), rgba(143, 61, 255, 0.65));
+      cursor: pointer;
+      box-shadow: 0 8px 20px rgba(47, 91, 255, 0.25);
+      transition: transform 0.12s, opacity 0.2s;
+    }
+
+    .btn:active { transform: scale(0.985); }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      box-shadow: none;
+      color: var(--text);
+    }
+
+    .btn-del {
+      border: 1px solid rgba(255, 123, 137, 0.35);
+      background: rgba(255, 123, 137, 0.12);
+      color: var(--bad);
+      border-radius: 10px;
+      padding: 5px 9px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .result-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .stat {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 16px;
+      padding: 11px 12px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .stat-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .good { color: var(--good); }
+    .bad { color: var(--bad); }
+
+    .progress-wrap {
+      margin-top: 10px;
+      height: 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #5b8cff, #7af0d8);
+      box-shadow: 0 0 18px var(--accent-glow);
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .goal-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+      max-height: 380px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 12px;
+      border-radius: 15px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      min-width: 0;
+    }
+
+    .goal-card {
+      padding: 13px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      min-width: 0;
+    }
+
+    .item-main { min-width: 0; flex: 1; overflow: hidden; }
+
+    .item-title {
+      font-size: 0.9rem;
+      font-weight: 650;
+    }
+
+    .item-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 2px;
+      word-break: break-word;
+    }
+
+    .item-right {
+      text-align: right;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-size: 0.73rem;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .chip button {
+      border: none;
+      background: transparent;
+      color: var(--bad);
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0;
+      font-size: 0.8rem;
+      line-height: 1;
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.83rem;
+      padding: 14px 8px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .capital-chart-wrap { position: relative; width: 100%; margin-top: 8px; }
+    .capital-chart { display: block; width: 100%; height: auto; overflow: visible; }
+    .chart-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; color: var(--muted); font-size: 0.72rem; }
+    .chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .chart-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--accent); }
+    .chart-dot.cash { background: #5be4a8; }
+    .chart-dot.hold { background: #b48aff; }
+    .chart-periods { display: flex; gap: 6px; }
+    .chart-period { flex: 1; border: 1px solid var(--border); border-radius: 10px; padding: 7px 8px; color: var(--muted); background: rgba(255,255,255,.045); font-size: .75rem; font-weight: 650; }
+    .chart-period.active { color: var(--text); background: var(--glass-strong); border-color: var(--highlight); }
+    .chart-summary { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-top: 8px; }
+    .chart-summary strong { font-size: 1.15rem; }
+    .chart-summary small { color: var(--muted); font-size: .75rem; text-align: right; }
+    .hidden { display: none; }
+
+    /* Тонкий скроллбар для списков */
+    .list::-webkit-scrollbar { width: 4px; }
+    .list::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+    }
+  
+    .forecast-panel {
+      margin: 12px 0;
+      padding: 13px;
+      border: 1px solid rgba(255,255,255,.13);
+      border-radius: 17px;
+      background: rgba(5,9,20,.28);
+    }
+    .forecast-panel-title { font-size:.76rem; font-weight:700; color:var(--muted); margin-bottom:9px; letter-spacing:.02em; }
+    .scenario-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+    .scenario-card { min-width:0; border:1px solid var(--border); border-radius:13px; padding:10px 8px; background:rgba(255,255,255,.045); }
+    .scenario-cautious { border-top:2px solid rgba(255,123,137,.7); }
+    .scenario-base { border-top:2px solid rgba(122,167,255,.85); }
+    .scenario-optimistic { border-top:2px solid rgba(91,228,168,.75); }
+    .scenario-label { color:var(--muted); font-size:.67rem; line-height:1.25; }
+    .scenario-value { font-size:clamp(.88rem,3.8vw,1.08rem); font-weight:750; margin-top:7px; overflow-wrap:anywhere; }
+    .scenario-caption { font-size:.61rem; color:var(--muted); margin-top:4px; line-height:1.25; }
+    .probability-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+    .probability-card { min-width:0; display:flex; flex-direction:column; gap:5px; padding:9px 7px; border-radius:11px; background:rgba(255,255,255,.055); text-align:center; }
+    .probability-card span { font-size:.63rem; color:var(--muted); }
+    .probability-card strong { font-size:.95rem; }
+    .legacy-forecast-tools { margin-top:12px; border:1px solid var(--border); border-radius:14px; padding:10px 12px; background:rgba(255,255,255,.035); }
+    .legacy-forecast-tools summary { color:var(--muted); font-size:.78rem; cursor:pointer; }
+    .legacy-forecast-tools[open] summary { margin-bottom:12px; }
+    @media(max-width:370px) { .scenario-grid { grid-template-columns:1fr; } .probability-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+  
+    #marketItemSearch {
+      display:block;
+      width:100%;
+      min-width:0;
+      margin:0 0 8px;
+      padding:11px 42px 11px 13px;
+      border:1px solid var(--border);
+      border-radius:14px;
+      background:rgba(8,10,18,.5);
+      color:var(--text);
+      font:600 .94rem inherit;
+      outline:none;
+      appearance:none;
+      -webkit-appearance:none;
+      color-scheme:dark;
+      transition:border-color .2s,box-shadow .2s;
+    }
+    #marketItemSearch::placeholder { color:var(--muted); opacity:.78; font-weight:450; }
+    #marketItemSearch:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-glow); }
+    #marketItemSearch::-webkit-search-cancel-button { filter:invert(1); opacity:.65; }
+
+  </style>
+</head>
+<body>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+
+  <main class="app">
+    <header>
+      <div class="logo">NEOMARKET</div>
+      <div class="badge" id="statusBadge">Offline Ready</div>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="dashboard">
+        <span class="marquee-box"><span class="marquee-inner">Обзор</span></span>
+      </button>
+      <button class="tab-btn" data-tab="calc">
+        <span class="marquee-box"><span class="marquee-inner">Калькулятор</span></span>
+      </button>
+      <button class="tab-btn" data-tab="invest">
+        <span class="marquee-box"><span class="marquee-inner">Инвестиции</span></span>
+      </button>
+      <button class="tab-btn" data-tab="history">
+        <span class="marquee-box"><span class="marquee-inner">История</span></span>
+      </button>
+      <button class="tab-btn" data-tab="goals">
+        <span class="marquee-box"><span class="marquee-inner">Цели</span></span>
+      </button>
+      <button class="tab-btn" data-tab="forecast">
+        <span class="marquee-box"><span class="marquee-inner">Прогноз</span></span>
+      </button>
+    </div>
+
+    <!-- ГЛАВНАЯ ПАНЕЛЬ -->
+    <section class="glass-card" id="tab-dashboard">
+      <h2 class="card-title">Финансовый обзор</h2>
+      <div class="result-grid" style="margin-top:0;">
+        <div class="stat">
+          <div class="stat-label">Стоимость холда (рынок)</div>
+          <div class="stat-value" id="dashGross">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">На руки после комиссии</div>
+          <div class="stat-value good" id="dashNet">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Профит холда</div>
+          <div class="stat-value" id="dashHoldProfit">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Профит флипов</div>
+          <div class="stat-value" id="dashFlipProfit">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Предметов в холде</div>
+          <div class="stat-value" id="dashQty">0</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Общий банк с холдом</div>
+          <div class="stat-value" id="dashBank">0.00 G</div>
+        </div>
+      </div>
+      <div class="goal-card" style="margin-top:12px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+          <div class="card-title" style="margin:0;">Капитал NEOMARKET</div>
+          <div class="badge" id="capitalHistoryCount">0 точек</div>
+        </div>
+        <div class="chart-summary">
+          <strong id="capitalCurrentTotal">0.00 G</strong>
+          <small id="capitalChange">История только начинает собираться</small>
+        </div>
+        <div class="chart-periods" style="margin-top:12px;">
+          <button class="chart-period active" type="button" data-capital-range="7">7 дней</button>
+          <button class="chart-period" type="button" data-capital-range="30">30 дней</button>
+        </div>
+        <div class="capital-chart-wrap">
+          <svg class="capital-chart" id="capitalChart" viewBox="0 0 320 160" role="img" aria-label="График свободного баланса, холда и общего капитала"></svg>
+        </div>
+        <div class="chart-legend">
+          <span><i class="chart-dot"></i>Общий капитал</span>
+          <span><i class="chart-dot cash"></i>Свободный баланс</span>
+          <span><i class="chart-dot hold"></i>Холд</span>
+        </div>
+        <div class="item-sub" id="capitalChartNote" style="margin-top:10px;">История сохраняется на этом устройстве при открытии сайта и изменении данных.</div>
+      </div>
+      <div class="goal-card" style="margin-top:12px;">
+        <div class="item-sub">Прогресс до ближайшей цели</div>
+        <div class="item-title" id="dashGoalName" style="margin-top:4px;">Цель не добавлена</div>
+        <div class="progress-wrap"><div class="progress-bar" id="dashGoalProgress"></div></div>
+        <div class="goal-meta"><span id="dashGoalPct">0%</span><span id="dashGoalLeft">Добавь цель во вкладке «Цели»</span></div>
+      </div>
+      <div style="margin-top:16px;">
+        <h2 class="card-title">Самые дорогие позиции</h2>
+        <div class="list" id="dashTopItems"></div>
+      </div>
+      <div style="margin-top:16px;">
+        <h2 class="card-title">Последние сделки</h2>
+        <div class="list" id="dashRecentDeals"></div>
+      </div>
+      <div class="item-sub" style="margin-top:12px;">Все суммы учитывают комиссию продажи 20%, где это применимо. Данные берутся из твоего текущего холда и истории.</div>
+    </section>
+
+    <!-- КАЛЬКУЛЯТОР -->
+    <section class="glass-card hidden" id="tab-calc">
+      <h2 class="card-title">Флип и комиссия 20%</h2>
+      <div style="margin-bottom: 10px;">
+        <label for="dealName">Название скина / предмета (необязательно)</label>
+        <input type="text" id="dealName" placeholder="Например, AKR Carbon / Osiris Box" />
+      </div>
+      <div class="row-3">
+        <div>
+          <label for="buyPrice">Закуп (G)</label>
+          <input type="number" id="buyPrice" inputmode="decimal" placeholder="0.00" step="0.01" />
+        </div>
+        <div>
+          <label for="sellPrice">Продажа (G)</label>
+          <input type="number" id="sellPrice" inputmode="decimal" placeholder="0.00" step="0.01" />
+        </div>
+        <div>
+          <label for="dealQty">Кол-во</label>
+          <input type="number" id="dealQty" inputmode="numeric" value="1" min="1" step="1" />
+        </div>
+      </div>
+
+      <div class="result-grid">
+        <div class="stat">
+          <div class="stat-label">На руки (−20%)</div>
+          <div class="stat-value" id="netReceive">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Чистый профит</div>
+          <div class="stat-value" id="profitVal">0.00 G</div>
+        </div>
+      </div>
+
+      <div class="result-grid" style="margin-top: 10px;">
+        <div class="stat">
+          <div class="stat-label">В ноль продавать от</div>
+          <div class="stat-value" id="breakEven">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">ROI сделки</div>
+          <div class="stat-value" id="roiVal">0.0%</div>
+        </div>
+      </div>
+
+      <button class="btn" id="saveDealBtn" style="margin-top: 12px;">+ Сохранить сделку в историю</button>
+    </section>
+
+    <!-- ИНВЕСТИЦИИ / ХОЛД -->
+    <section class="glass-card hidden" id="tab-invest">
+      <h2 class="card-title">Инвестиции и холд (4 аккаунта)</h2>
+      <div class="row">
+        <div>
+          <label for="invAccount">Аккаунт</label>
+          <select id="invAccount">
+            <option value="Основа">Основа</option>
+            <option value="Твинк 1">Твинк 1</option>
+            <option value="Твинк 2">Твинк 2</option>
+            <option value="Твинк 3">Твинк 3</option>
+          </select>
+        </div>
+        <div>
+          <label for="invItem">Контейнер / предмет</label>
+          <input type="text" id="invItem" list="boxPresets" placeholder="Jumble Rumble" />
+          <datalist id="boxPresets">
+            <option value="Jumble Rumble"></option>
+            <option value="Osiris"></option>
+            <option value="Winter Tale"></option>
+          </datalist>
+        </div>
+      </div>
+      <div class="row-3">
+        <div>
+          <label for="invQty">Штук</label>
+          <input type="number" id="invQty" inputmode="numeric" value="1" min="1" step="1" />
+        </div>
+        <div>
+          <label for="invBuy">Закуп/шт (G)</label>
+          <input type="number" id="invBuy" inputmode="decimal" placeholder="0.00" step="0.01" />
+        </div>
+        <div>
+          <label for="invMarket">Рынок/шт (G)</label>
+          <input type="number" id="invMarket" inputmode="decimal" placeholder="0.00" step="0.01" />
+        </div>
+      </div>
+      <button class="btn" id="addInvBtn">+ Добавить позицию в холд</button>
+
+      <div class="result-grid" style="margin-top: 12px;">
+        <div class="stat">
+          <div class="stat-label">Чистая стоимость (−20%)</div>
+          <div class="stat-value" id="invTotalNet">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Чистый профит холда</div>
+          <div class="stat-value" id="invTotalProfit">0.00 G</div>
+        </div>
+      </div>
+
+      <div class="list" id="invList"></div>
+    </section>
+
+    <!-- ИСТОРИЯ СДЕЛОК -->
+    <section class="glass-card hidden" id="tab-history">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
+        <h2 class="card-title" style="margin:0;">История флипов</h2>
+        <button class="btn-del" id="clearHistoryBtn">Очистить</button>
+      </div>
+      <div class="row-3">
+        <div class="stat">
+          <div class="stat-label">Всего профит</div>
+          <div class="stat-value" id="histTotalProfit" style="font-size:0.95rem;">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Средний флип</div>
+          <div class="stat-value" id="histAvgProfit" style="font-size:0.95rem;">0.00 G</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Сделок</div>
+          <div class="stat-value" id="histCount" style="font-size:0.95rem;">0</div>
+        </div>
+      </div>
+      <div class="list" id="histList"></div>
+    </section>
+
+    <!-- ЦЕЛИ -->
+    <section class="glass-card hidden" id="tab-goals">
+      <h2 class="card-title">Мои цели</h2>
+      <div class="row">
+        <div>
+          <label for="currentGold">Баланс на руках (G)</label>
+          <input type="number" id="currentGold" inputmode="decimal" placeholder="0.00" step="0.01" />
+        </div>
+        <div style="display:flex; align-items:flex-end;">
+          <label class="toggle-row" style="width:100%; margin:0; padding:11px 12px; border-radius:14px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); cursor:pointer;">
+            <span style="font-size:0.74rem;">+ холд (−20%)</span>
+            <input type="checkbox" id="includeHold" checked style="width:17px; height:17px; flex-shrink:0;" />
+          </label>
+        </div>
+      </div>
+
+      <div class="stat" style="margin-bottom: 12px;">
+        <div class="stat-label">Общий доступный банк</div>
+        <div class="stat-value good" id="goalsTotalBank">0.00 G</div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="newGoalName">Название новой цели</label>
+          <input type="text" id="newGoalName" placeholder="Например, Mantis Genesis" />
+        </div>
+        <div>
+          <label for="newGoalPrice">Цена цели (G)</label>
+          <input type="number" id="newGoalPrice" inputmode="decimal" placeholder="0.00" step="0.01" />
+        </div>
+      </div>
+      <button class="btn" id="addGoalBtn">+ Добавить цель</button>
+
+      <div class="list" id="goalsList"></div>
+    </section>
+
+    <!-- ПРОГНОЗ ПО МЕСЯЦАМ -->
+    <section class="glass-card hidden" id="tab-forecast">
+      <h2 class="card-title">Прогноз по цене предметов</h2>
+
+      <div class="goal-card" id="marketAnalyticsCard" style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div class="card-title" style="margin:0;">Автоаналитика рынка</div>
+          <button class="btn-ghost" id="marketRefreshBtn" style="width:auto;padding:7px 10px;font-size:.75rem;">Обновить</button>
+        </div>
+        <div class="item-sub" id="marketDataStatus" style="margin-top:8px;">Подключаем источники цен…</div>
+        <div style="margin-top:12px;">
+          <label for="marketItemSearch">Найти предмет · весь каталог, твой холд сверху</label>
+          <input id="marketItemSearch" type="search" placeholder="Например, AWM Winter Sport">
+          <label for="marketItemSelect">Предмет</label>
+          <select id="marketItemSelect"><option value="">Загружаем каталог…</option></select>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <div><label>Текущая цена</label><div class="stat-value" id="marketCurrentPrice">—</div></div>
+          <div><label>Изменение между последними точками</label><div class="stat-value" id="marketChange30">—</div></div>
+        </div>
+        <div class="row">
+          <div><label>Целевая цена за 1 шт. (G)</label><input id="marketTargetPrice" type="number" min="0.01" step="0.01" placeholder="Например, 500"></div>
+          <div><label>Статус цели</label><div class="stat-value" id="marketTargetForecast">—</div></div>
+        </div>
+        <div class="forecast-panel" id="marketScenarioPanel">
+          <div class="forecast-panel-title">Три сценария на 12 месяцев</div>
+          <div class="scenario-grid">
+            <div class="scenario-card scenario-cautious"><div class="scenario-label">Осторожный</div><div class="scenario-value" id="marketScenarioLow">—</div><div class="scenario-caption">Нижний диапазон</div></div>
+            <div class="scenario-card scenario-base"><div class="scenario-label">Базовый</div><div class="scenario-value" id="marketScenarioMid">—</div><div class="scenario-caption">Медианный результат</div></div>
+            <div class="scenario-card scenario-optimistic"><div class="scenario-label">Оптимистичный</div><div class="scenario-value" id="marketScenarioHigh">—</div><div class="scenario-caption">Верхний диапазон</div></div>
+          </div>
+          <div class="forecast-panel-title" style="margin-top:14px;">Вероятность коснуться цели</div>
+          <div class="probability-grid">
+            <div class="probability-card"><span>1 месяц</span><strong id="marketProb1">—</strong></div>
+            <div class="probability-card"><span>3 месяца</span><strong id="marketProb3">—</strong></div>
+            <div class="probability-card"><span>6 месяцев</span><strong id="marketProb6">—</strong></div>
+            <div class="probability-card"><span>12 месяцев</span><strong id="marketProb12">—</strong></div>
+          </div>
+        </div>
+        <div class="capital-chart-wrap"><svg id="marketPriceChart" class="capital-chart" viewBox="0 0 320 150" role="img" aria-label="История цены предмета"></svg></div>
+        <div class="item-sub" id="marketForecastDetails" style="margin-top:8px; white-space:pre-line;">Выбери предмет, чтобы увидеть историю и прогноз.</div>
+        <div class="item-sub" id="marketSourceNote" style="margin-top:8px;">Источники: публичные фанатские трекеры Standoff 2. Неофициальные данные.</div>
+      </div>
+
+
+      <details class="legacy-forecast-tools">
+        <summary>Ручной режим · добавление своей истории цен</summary>
+      <div style="margin-bottom:10px;">
+        <label for="fcItemName">Предмет (из холда или свой)</label>
+        <input type="text" id="fcItemName" list="fcPresets" placeholder="Например, Jumble Rumble" />
+        <datalist id="fcPresets">
+          <option value="Jumble Rumble"></option>
+          <option value="Osiris"></option>
+          <option value="Winter Tale"></option>
+        </datalist>
+      </div>
+
+      <div class="row-3">
+        <div>
+          <label for="fcMonth">Месяц</label>
+          <input type="month" id="fcMonth" />
+        </div>
+        <div>
+          <label for="fcPrice">Цена (G)</label>
+          <input type="number" id="fcPrice" inputmode="decimal" placeholder="0.00" step="0.01" />
+        </div>
+        <div style="display:flex; align-items:flex-end;">
+          <button class="btn" id="addPriceBtn" style="padding:11px 8px; font-size:0.8rem;">+ Цена</button>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top:6px;">
+        <div>
+          <label for="fcTargetGoal">Считать под цель</label>
+          <select id="fcTargetGoal"></select>
+        </div>
+        <div>
+          <label for="fcQty">Кол-во штук у меня</label>
+          <input type="number" id="fcQty" inputmode="numeric" placeholder="Авто из холда" min="1" step="1" />
+        </div>
+      </div>
+
+      <div class="result-grid" style="margin-top: 10px;">
+        <div class="stat">
+          <div class="stat-label">Средний рост в месяц</div>
+          <div class="stat-value" id="fcAvgGrowth">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Нужная цена / шт (для цели)</div>
+          <div class="stat-value" id="fcNeededPrice">—</div>
+        </div>
+      </div>
+
+      <div class="stat" style="margin-top: 10px;">
+        <div class="stat-label">Когда предмет вырастет и цель будет достигнута</div>
+        <div class="stat-value" id="fcPrediction">Добавь минимум 2 месяца цены</div>
+        <div class="item-sub" id="fcPredictionSub" style="margin-top:4px;"></div>
+      </div>
+
+      <div class="list" id="fcItemsList"></div>
+      </details>
+    </section>
+  </main>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').then(() => {
+          document.getElementById('statusBadge').textContent = 'PWA Active';
+        }).catch(() => {});
+      });
+    }
+
+    // Авто-прокрутка текста, который не помещается в свой блок
+    function refreshMarquees() {
+      document.querySelectorAll('.marquee-box').forEach((box) => {
+        const inner = box.querySelector('.marquee-inner');
+        if (!inner) return;
+        box.classList.remove('scrolling');
+        inner.style.removeProperty('--marquee-shift');
+        inner.style.removeProperty('--marquee-duration');
+
+        const overflow = inner.scrollWidth - box.clientWidth;
+        if (overflow > 2) {
+          box.classList.add('scrolling');
+          inner.style.setProperty('--marquee-shift', `-${overflow + 2}px`);
+          const duration = Math.max(3.2, Math.min(8, 2.4 + overflow / 18));
+          inner.style.setProperty('--marquee-duration', `${duration.toFixed(2)}s`);
+        }
+      });
+    }
+
+    window.addEventListener('resize', refreshMarquees);
+    window.addEventListener('load', () => {
+      refreshMarquees();
+      setTimeout(refreshMarquees, 200);
+    });
+
+    // Вкладки
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.tab;
+        ['dashboard', 'calc', 'invest', 'history', 'goals', 'forecast'].forEach((t) => {
+          document.getElementById(`tab-${t}`).classList.toggle('hidden', target !== t);
+        });
+        if (target === 'dashboard') renderDashboard();
+        if (target === 'goals') renderGoals();
+        if (target === 'forecast') {
+          syncForecastGoalSelect();
+          updateForecast();
+        }
+        requestAnimationFrame(refreshMarquees);
+      });
+    });
+
+    // --- Хранилище ---
+    const getJSON = (k, def) => {
+      try { return JSON.parse(localStorage.getItem(k)) || def; } catch { return def; }
+    };
+    const setJSON = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+    let deals = getJSON('neo_deals', []);
+    let investments = getJSON('neo_investments', []);
+    let goals = getJSON('neo_goals_list', []);
+    if (!goals.length) {
+      const oldGoal = parseFloat(localStorage.getItem('neo_goal')) || 0;
+      if (oldGoal > 0) {
+        goals = [{ id: Date.now(), name: 'Mantis Genesis', price: oldGoal }];
+        setJSON('neo_goals_list', goals);
+      }
+    }
+    let priceHistory = getJSON('neo_price_history', {});
+    // --- Главная панель ---
+    const money = (value) => `${(Number(value) || 0).toFixed(2)} G`;
+    const safeText = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+    let capitalRangeDays = 7;
+
+    function saveCapitalSnapshot() {
+      const cash = Math.max(0, parseFloat(curEl.value) || 0);
+      const holdNet = getHoldTotals().totalNet;
+      const includeHold = includeHoldEl.checked;
+      const total = cash + (includeHold ? holdNet : 0);
+      const now = new Date();
+      const day = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+      const history = getJSON('neo_capital_history', []);
+      const point = { day, cash, hold: holdNet, total };
+      const index = history.findIndex((item) => item.day === day);
+      if (index >= 0) history[index] = point;
+      else history.push(point);
+      history.sort((a, b) => a.day.localeCompare(b.day));
+      setJSON('neo_capital_history', history.slice(-365));
+      return point;
+    }
+
+    function renderCapitalChart() {
+      const history = getJSON('neo_capital_history', []);
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - (capitalRangeDays - 1));
+      const fromDay = [cutoff.getFullYear(), String(cutoff.getMonth() + 1).padStart(2, '0'), String(cutoff.getDate()).padStart(2, '0')].join('-');
+      const points = history.filter((p) => p.day >= fromDay).sort((a, b) => a.day.localeCompare(b.day));
+      const svg = document.getElementById('capitalChart');
+      const count = document.getElementById('capitalHistoryCount');
+      const current = document.getElementById('capitalCurrentTotal');
+      const change = document.getElementById('capitalChange');
+      const note = document.getElementById('capitalChartNote');
+      if (!svg || !count || !current || !change || !note) return;
+
+      count.textContent = points.length + (points.length === 1 ? ' точка' : points.length >= 2 && points.length <= 4 ? ' точки' : ' точек');
+      const latest = points[points.length - 1] || history[history.length - 1];
+      if (latest) {
+        current.textContent = money(latest.total);
+        if (points.length > 1) {
+          const first = points[0];
+          const delta = latest.total - first.total;
+          const pct = first.total > 0 ? delta / first.total * 100 : 0;
+          change.textContent = (delta >= 0 ? '+' : '') + money(delta) + ' · ' + (pct >= 0 ? '+' : '') + pct.toFixed(1) + '% за период';
+          change.className = delta > 0 ? 'good' : delta < 0 ? 'bad' : '';
+        } else {
+          change.textContent = 'Нужно ещё несколько дней для сравнения';
+          change.className = '';
+        }
+      } else {
+        current.textContent = '0.00 G';
+        change.textContent = 'История только начинает собираться';
+        change.className = '';
+      }
+
+      if (!points.length) {
+        svg.innerHTML = '<text x="160" y="78" text-anchor="middle" fill="rgba(243,245,250,.62)" font-size="11">Пока нет данных</text>';
+        note.textContent = 'Открой сайт ещё раз в другой день — появится первая динамика.';
+        return;
+      }
+
+      if (points.length === 1) {
+        const p = points[0];
+        const max = Math.max(p.total, p.cash, p.hold, 1);
+        const y = (v) => 132 - (v / max) * 108;
+        svg.innerHTML = [
+          '<line x1="12" y1="132" x2="308" y2="132" stroke="rgba(255,255,255,.12)"/>',
+          '<circle cx="160" cy="' + y(p.total).toFixed(1) + '" r="4" fill="#7aa7ff"/>',
+          '<circle cx="160" cy="' + y(p.cash).toFixed(1) + '" r="4" fill="#5be4a8"/>',
+          '<circle cx="160" cy="' + y(p.hold).toFixed(1) + '" r="4" fill="#b48aff"/>',
+          '<text x="160" y="151" text-anchor="middle" fill="rgba(243,245,250,.62)" font-size="10">' + p.day.slice(8,10) + '.' + p.day.slice(5,7) + '</text>'
+        ].join('');
+        note.textContent = 'Сохранена первая точка. График начнёт показывать динамику после следующих дней.';
+        return;
+      }
+
+      const values = points.flatMap((p) => [Number(p.total) || 0, Number(p.cash) || 0, Number(p.hold) || 0]);
+      const max = Math.max(1, ...values) * 1.12;
+      const min = Math.min(0, ...values);
+      const range = Math.max(1, max - min);
+      const x = (i) => 12 + i * (296 / Math.max(1, points.length - 1));
+      const y = (v) => 132 - ((v - min) / range) * 108;
+      const path = (key) => points.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(Number(p[key]) || 0).toFixed(1)).join(' ');
+      const grid = [0, 1, 2].map((i) => {
+        const gy = 24 + i * 54;
+        return '<line x1="12" y1="' + gy + '" x2="308" y2="' + gy + '" stroke="rgba(255,255,255,.09)" stroke-dasharray="3 4"/>';
+      }).join('');
+      const labels = [points[0], points[Math.floor((points.length - 1) / 2)], points[points.length - 1]];
+      const labelMarkup = labels.map((p, i) => {
+        const lx = [12, 160, 308][i];
+        const anchor = ['start', 'middle', 'end'][i];
+        return '<text x="' + lx + '" y="153" text-anchor="' + anchor + '" fill="rgba(243,245,250,.62)" font-size="9">' + p.day.slice(8,10) + '.' + p.day.slice(5,7) + '</text>';
+      }).join('');
+      svg.innerHTML = grid +
+        '<path d="' + path('total') + '" fill="none" stroke="#7aa7ff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<path d="' + path('cash') + '" fill="none" stroke="#5be4a8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<path d="' + path('hold') + '" fill="none" stroke="#b48aff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' + labelMarkup;
+      note.textContent = 'Показаны сохранённые снимки капитала. Новая точка записывается при открытии сайта и обновлении данных.';
+    }
+
+    document.querySelectorAll('[data-capital-range]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        capitalRangeDays = Number(btn.dataset.capitalRange) || 7;
+        document.querySelectorAll('[data-capital-range]').forEach((b) => b.classList.toggle('active', b === btn));
+        renderCapitalChart();
+      });
+    });
+
+    function renderDashboard() {
+      saveCapitalSnapshot();
+      renderCapitalChart();
+      const gross = investments.reduce((sum, p) => sum + (Number(p.market) || 0) * (Number(p.qty) || 0), 0);
+      const holdNet = getHoldTotals().totalNet;
+      const holdProfit = getHoldTotals().totalProfit;
+      const flipProfit = deals.reduce((sum, d) => sum + (Number(d.profit) || 0), 0);
+      const qty = investments.reduce((sum, p) => sum + (Number(p.qty) || 0), 0);
+      const bank = getAvailableBank().total;
+      document.getElementById('dashGross').textContent = money(gross);
+      document.getElementById('dashNet').textContent = money(holdNet);
+      const hp = document.getElementById('dashHoldProfit');
+      hp.textContent = (holdProfit >= 0 ? '+' : '') + money(holdProfit);
+      hp.className = 'stat-value ' + (holdProfit > 0 ? 'good' : holdProfit < 0 ? 'bad' : '');
+      const fp = document.getElementById('dashFlipProfit');
+      fp.textContent = (flipProfit >= 0 ? '+' : '') + money(flipProfit);
+      fp.className = 'stat-value ' + (flipProfit > 0 ? 'good' : flipProfit < 0 ? 'bad' : '');
+      document.getElementById('dashQty').textContent = qty.toLocaleString('ru-RU');
+      document.getElementById('dashBank').textContent = money(bank);
+
+      const goal = [...goals].sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0))[0];
+      const goalName = document.getElementById('dashGoalName');
+      const goalPct = document.getElementById('dashGoalPct');
+      const goalLeft = document.getElementById('dashGoalLeft');
+      const goalBar = document.getElementById('dashGoalProgress');
+      if (goal) {
+        const pct = goal.price > 0 ? Math.min(100, bank / goal.price * 100) : 0;
+        goalName.textContent = goal.name;
+        goalPct.textContent = pct.toFixed(1) + '%';
+        goalLeft.textContent = bank >= goal.price ? 'Цель достигнута!' : 'Осталось: ' + money(goal.price - bank);
+        goalBar.style.width = pct.toFixed(1) + '%';
+      } else {
+        goalName.textContent = 'Цель не добавлена';
+        goalPct.textContent = '0%';
+        goalLeft.textContent = 'Добавь цель во вкладке «Цели»';
+        goalBar.style.width = '0%';
+      }
+
+      const topEl = document.getElementById('dashTopItems');
+      const top = [...investments].sort((a, b) => (b.market * b.qty) - (a.market * a.qty)).slice(0, 5);
+      topEl.innerHTML = top.length ? top.map((p) => `
+        <div class="item">
+          <div class="item-main">
+            <div class="item-title">${safeText(p.item)} × ${Number(p.qty) || 0}</div>
+            <div class="item-sub">${safeText(p.account)} · ${money((Number(p.market) || 0) * (Number(p.qty) || 0))} по рынку</div>
+          </div>
+          <div class="item-right"><div class="stat-value">${money((Number(p.market) || 0) * (Number(p.qty) || 0) * 0.8)}</div><div class="item-sub">чистыми</div></div>
+        </div>`).join('') : '<div class="empty">Добавь предметы во вкладке «Инвестиции».</div>';
+
+      const recentEl = document.getElementById('dashRecentDeals');
+      const recent = deals.slice(0, 5);
+      recentEl.innerHTML = recent.length ? recent.map((d) => {
+        const profit = Number(d.profit) || 0;
+        const cls = profit > 0 ? 'good' : profit < 0 ? 'bad' : '';
+        const date = d.date ? new Date(d.date).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) : '';
+        return `<div class="item"><div class="item-main"><div class="item-title">${safeText(d.name || 'Сделка')}</div><div class="item-sub">${date} · ${Number(d.qty) || 1} шт.</div></div><div class="item-right"><div class="stat-value ${cls}">${profit >= 0 ? '+' : ''}${money(profit)}</div></div></div>`;
+      }).join('') : '<div class="empty">Сохранённых сделок пока нет.</div>';
+    }
+
+
+    // --- Калькулятор ---
+    const dealNameEl = document.getElementById('dealName');
+    const buyEl = document.getElementById('buyPrice');
+    const sellEl = document.getElementById('sellPrice');
+    const qtyEl = document.getElementById('dealQty');
+    const netEl = document.getElementById('netReceive');
+    const profitEl = document.getElementById('profitVal');
+    const breakEl = document.getElementById('breakEven');
+    const roiEl = document.getElementById('roiVal');
+
+    function calcNumbers() {
+      const buy = parseFloat(buyEl.value) || 0;
+      const sell = parseFloat(sellEl.value) || 0;
+      const qty = Math.max(1, parseInt(qtyEl.value, 10) || 1);
+      const totalBuy = buy * qty;
+      const net = sell * 0.8 * qty;
+      const profit = net - totalBuy;
+      const breakEven = buy > 0 ? buy / 0.8 : 0;
+      const roi = totalBuy > 0 ? (profit / totalBuy) * 100 : 0;
+      return { buy, sell, qty, totalBuy, net, profit, breakEven, roi };
+    }
+
+    function updateCalc() {
+      const { net, profit, breakEven, roi } = calcNumbers();
+      netEl.textContent = `${net.toFixed(2)} G`;
+      profitEl.textContent = `${profit >= 0 ? '+' : ''}${profit.toFixed(2)} G`;
+      profitEl.className = 'stat-value ' + (profit > 0 ? 'good' : profit < 0 ? 'bad' : '');
+      breakEl.textContent = `${breakEven.toFixed(2)} G`;
+      roiEl.textContent = `${roi >= 0 ? '+' : ''}${roi.toFixed(1)}%`;
+      roiEl.className = 'stat-value ' + (roi > 0 ? 'good' : roi < 0 ? 'bad' : '');
+    }
+
+    [buyEl, sellEl, qtyEl].forEach((el) => el.addEventListener('input', updateCalc));
+
+    document.getElementById('saveDealBtn').addEventListener('click', () => {
+      const { buy, sell, qty, net, profit } = calcNumbers();
+      if (buy <= 0 && sell <= 0) return;
+      deals.unshift({
+        id: Date.now(),
+        name: dealNameEl.value.trim() || 'Сделка',
+        buy, sell, qty, net, profit,
+        date: new Date().toISOString()
+      });
+      setJSON('neo_deals', deals);
+      dealNameEl.value = '';
+      renderHistory();
+      renderDashboard();
+    });
+
+    // --- Инвестиции ---
+    const invAccountEl = document.getElementById('invAccount');
+    const invItemEl = document.getElementById('invItem');
+    const invQtyEl = document.getElementById('invQty');
+    const invBuyEl = document.getElementById('invBuy');
+    const invMarketEl = document.getElementById('invMarket');
+    const invTotalNetEl = document.getElementById('invTotalNet');
+    const invTotalProfitEl = document.getElementById('invTotalProfit');
+    const invListEl = document.getElementById('invList');
+
+    function getHoldTotals() {
+      let totalNet = 0;
+      let totalCost = 0;
+      investments.forEach((p) => {
+        totalNet += p.market * 0.8 * p.qty;
+        totalCost += p.buy * p.qty;
+      });
+      return { totalNet, totalProfit: totalNet - totalCost };
+    }
+
+    function getItemHoldInfo(name) {
+      const key = name.trim().toLowerCase();
+      let qty = 0;
+      let marketSum = 0;
+      investments.forEach((p) => {
+        if (p.item.trim().toLowerCase() === key) {
+          qty += p.qty;
+          marketSum += p.market * p.qty;
+        }
+      });
+      return { qty, avgMarket: qty > 0 ? marketSum / qty : 0 };
+    }
+
+    function renderInvestments() {
+      const { totalNet, totalProfit } = getHoldTotals();
+      invTotalNetEl.textContent = `${totalNet.toFixed(2)} G`;
+      invTotalProfitEl.textContent = `${totalProfit >= 0 ? '+' : ''}${totalProfit.toFixed(2)} G`;
+      invTotalProfitEl.className = 'stat-value ' + (totalProfit > 0 ? 'good' : totalProfit < 0 ? 'bad' : '');
+
+      if (!investments.length) {
+        invListEl.innerHTML = '<div class="empty">Пока пусто. Добавь контейнеры с основы или твинков.</div>';
+        return;
+      }
+
+      invListEl.innerHTML = investments.map((p) => {
+        const net = p.market * 0.8 * p.qty;
+        const profit = net - p.buy * p.qty;
+        const cls = profit > 0 ? 'good' : profit < 0 ? 'bad' : '';
+        return `
+          <div class="item">
+            <div class="item-main">
+              <div class="item-title marquee-box"><span class="marquee-inner">${p.item} × ${p.qty}</span></div>
+              <div class="item-sub">${p.account} · закуп ${p.buy.toFixed(2)} · рынок ${p.market.toFixed(2)} G</div>
+            </div>
+            <div class="item-right">
+              <div class="stat-value ${cls}" style="font-size:0.95rem;">${profit >= 0 ? '+' : ''}${profit.toFixed(2)} G</div>
+              <button class="btn-del" onclick="removeInv(${p.id})">Удалить</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      requestAnimationFrame(refreshMarquees);
+    }
+
+    window.removeInv = (id) => {
+      investments = investments.filter((p) => p.id !== id);
+      setJSON('neo_investments', investments);
+      renderInvestments();
+      renderGoals();
+      updateForecast();
+      renderDashboard();
+    };
+
+    document.getElementById('addInvBtn').addEventListener('click', () => {
+      const item = invItemEl.value.trim();
+      const qty = Math.max(1, parseInt(invQtyEl.value, 10) || 1);
+      const buy = parseFloat(invBuyEl.value) || 0;
+      const market = parseFloat(invMarketEl.value) || buy;
+      if (!item) return;
+      investments.unshift({ id: Date.now(), account: invAccountEl.value, item, qty, buy, market });
+      setJSON('neo_investments', investments);
+      invItemEl.value = '';
+      renderInvestments();
+      renderGoals();
+      updateForecast();
+      renderDashboard();
+    });
+
+    // --- История ---
+    const histTotalEl = document.getElementById('histTotalProfit');
+    const histAvgEl = document.getElementById('histAvgProfit');
+    const histCountEl = document.getElementById('histCount');
+    const histListEl = document.getElementById('histList');
+
+    function renderHistory() {
+      const count = deals.length;
+      const total = deals.reduce((s, d) => s + d.profit, 0);
+      const avg = count ? total / count : 0;
+
+      histTotalEl.textContent = `${total >= 0 ? '+' : ''}${total.toFixed(2)} G`;
+      histTotalEl.className = 'stat-value ' + (total > 0 ? 'good' : total < 0 ? 'bad' : '');
+      histAvgEl.textContent = `${avg >= 0 ? '+' : ''}${avg.toFixed(2)} G`;
+      histCountEl.textContent = count;
+
+      if (!count) {
+        histListEl.innerHTML = '<div class="empty">История пуста. Сохраняй сделки из вкладки «Калькулятор».</div>';
+        return;
+      }
+
+      histListEl.innerHTML = deals.map((d) => {
+        const cls = d.profit > 0 ? 'good' : d.profit < 0 ? 'bad' : '';
+        const dt = new Date(d.date).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+        return `
+          <div class="item">
+            <div class="item-main">
+              <div class="item-title marquee-box"><span class="marquee-inner">${d.name} ${d.qty > 1 ? '× ' + d.qty : ''}</span></div>
+              <div class="item-sub">${dt} · ${d.buy.toFixed(2)} → ${d.sell.toFixed(2)} G</div>
+            </div>
+            <div class="item-right">
+              <div class="stat-value ${cls}" style="font-size:0.95rem;">${d.profit >= 0 ? '+' : ''}${d.profit.toFixed(2)} G</div>
+              <button class="btn-del" onclick="removeDeal(${d.id})">Удалить</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      requestAnimationFrame(refreshMarquees);
+    }
+
+    window.removeDeal = (id) => {
+      deals = deals.filter((d) => d.id !== id);
+      setJSON('neo_deals', deals);
+      renderHistory();
+      renderDashboard();
+    };
+
+    document.getElementById('clearHistoryBtn').addEventListener('click', () => {
+      if (!deals.length) return;
+      deals = [];
+      setJSON('neo_deals', deals);
+      renderHistory();
+      renderDashboard();
+    });
+
+    // --- Цели ---
+    const curEl = document.getElementById('currentGold');
+    const includeHoldEl = document.getElementById('includeHold');
+    const totalBankEl = document.getElementById('goalsTotalBank');
+    const newGoalNameEl = document.getElementById('newGoalName');
+    const newGoalPriceEl = document.getElementById('newGoalPrice');
+    const goalsListEl = document.getElementById('goalsList');
+
+    function getAvailableBank() {
+      const cur = parseFloat(curEl.value) || 0;
+      const holdNet = includeHoldEl.checked ? getHoldTotals().totalNet : 0;
+      return { cur, holdNet, total: cur + holdNet };
+    }
+
+    function renderGoals() {
+      const { total } = getAvailableBank();
+      totalBankEl.textContent = `${total.toFixed(2)} G`;
+      localStorage.setItem('neo_current', curEl.value);
+      localStorage.setItem('neo_include_hold', includeHoldEl.checked ? '1' : '0');
+
+      if (!goals.length) {
+        goalsListEl.innerHTML = '<div class="empty">Добавь первую цель выше (например, Mantis Genesis или любой скин).</div>';
+        syncForecastGoalSelect();
+        return;
+      }
+
+      goalsListEl.innerHTML = goals.map((g) => {
+        const pct = g.price > 0 ? Math.min(100, (total / g.price) * 100) : 0;
+        const left = Math.max(0, g.price - total);
+        return `
+          <div class="goal-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <div style="min-width:0; flex:1;">
+                <div class="item-title marquee-box"><span class="marquee-inner">${g.name}</span></div>
+                <div class="item-sub">Цель: ${g.price.toFixed(2)} G</div>
+              </div>
+              <button class="btn-del" onclick="removeGoal(${g.id})">Удалить</button>
+            </div>
+            <div class="progress-wrap">
+              <div class="progress-bar" style="width:${pct.toFixed(1)}%;"></div>
+            </div>
+            <div class="goal-meta">
+              <span>${pct.toFixed(1)}%</span>
+              <span class="${left === 0 ? 'good' : ''}">${left === 0 ? 'Цель достигнута!' : 'Осталось: ' + left.toFixed(2) + ' G'}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      syncForecastGoalSelect();
+      requestAnimationFrame(refreshMarquees);
+    }
+
+    window.removeGoal = (id) => {
+      goals = goals.filter((g) => g.id !== id);
+      setJSON('neo_goals_list', goals);
+      renderGoals();
+      updateForecast();
+      renderDashboard();
+    };
+
+    document.getElementById('addGoalBtn').addEventListener('click', () => {
+      const name = newGoalNameEl.value.trim();
+      const price = parseFloat(newGoalPriceEl.value) || 0;
+      if (!name || price <= 0) return;
+      goals.push({ id: Date.now(), name, price });
+      setJSON('neo_goals_list', goals);
+      newGoalNameEl.value = '';
+      newGoalPriceEl.value = '';
+      renderGoals();
+      renderDashboard();
+    });
+
+    curEl.value = localStorage.getItem('neo_current') || '';
+    const incSaved = localStorage.getItem('neo_include_hold');
+    includeHoldEl.checked = incSaved === null ? true : incSaved === '1';
+    curEl.addEventListener('input', () => { renderGoals(); updateForecast(); renderDashboard(); });
+    includeHoldEl.addEventListener('change', () => { renderGoals(); updateForecast(); renderDashboard(); });
+
+    // --- Прогноз по месяцам ---
+    const fcItemNameEl = document.getElementById('fcItemName');
+    const fcMonthEl = document.getElementById('fcMonth');
+    const fcPriceEl = document.getElementById('fcPrice');
+    const fcTargetGoalEl = document.getElementById('fcTargetGoal');
+    const fcQtyEl = document.getElementById('fcQty');
+    const fcAvgGrowthEl = document.getElementById('fcAvgGrowth');
+    const fcNeededPriceEl = document.getElementById('fcNeededPrice');
+    const fcPredictionEl = document.getElementById('fcPrediction');
+    const fcPredictionSubEl = document.getElementById('fcPredictionSub');
+    const fcItemsListEl = document.getElementById('fcItemsList');
+
+    const now = new Date();
+    fcMonthEl.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+    function syncForecastGoalSelect() {
+      const prev = fcTargetGoalEl.value;
+      if (!goals.length) {
+        fcTargetGoalEl.innerHTML = '<option value="">Сначала добавь цель</option>';
+        return;
+      }
+      fcTargetGoalEl.innerHTML = goals.map((g) =>
+        `<option value="${g.id}">${g.name} (${g.price.toFixed(0)} G)</option>`
+      ).join('');
+      if (goals.some((g) => String(g.id) === prev)) fcTargetGoalEl.value = prev;
+    }
+
+    function monthIndex(ym) {
+      const [y, m] = ym.split('-').map(Number);
+      return y * 12 + (m - 1);
+    }
+
+    function formatMonthRu(ym) {
+      const [y, m] = ym.split('-').map(Number);
+      const d = new Date(y, m - 1, 1);
+      return d.toLocaleDateString('ru-RU', { month: 'short', year: 'numeric' });
+    }
+
+    function addMonths(ym, count) {
+      const total = monthIndex(ym) + count;
+      const y = Math.floor(total / 12);
+      const m = (total % 12) + 1;
+      const d = new Date(y, m - 1, 1);
+      return d.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+    }
+
+    function analyzeSeries(points) {
+      const sorted = [...points].sort((a, b) => a.month.localeCompare(b.month));
+      if (sorted.length < 2) return null;
+      const first = sorted[0];
+      const last = sorted[sorted.length - 1];
+      const diffMonths = Math.max(1, monthIndex(last.month) - monthIndex(first.month));
+      const absMonthly = (last.price - first.price) / diffMonths;
+      const pctMonthly = first.price > 0 ? (Math.pow(last.price / first.price, 1 / diffMonths) - 1) * 100 : 0;
+      return { sorted, first, last, diffMonths, absMonthly, pctMonthly };
+    }
+
+    function updateLegacyForecast() {
+      const selectedName = fcItemNameEl.value.trim();
+      const itemNames = Object.keys(priceHistory);
+      const activeName = selectedName && priceHistory[selectedName] ? selectedName : itemNames[0] || '';
+
+      renderForecastItems(activeName);
+
+      if (!activeName || !priceHistory[activeName] || priceHistory[activeName].length < 2) {
+        fcAvgGrowthEl.textContent = '—';
+        fcAvgGrowthEl.className = 'stat-value';
+        fcNeededPriceEl.textContent = '—';
+        fcPredictionEl.textContent = 'Добавь минимум 2 месяца цены';
+        fcPredictionEl.className = 'stat-value';
+        fcPredictionSubEl.textContent = '';
+        return;
+      }
+
+      const info = analyzeSeries(priceHistory[activeName]);
+      const g = goals.find((x) => String(x.id) === fcTargetGoalEl.value);
+      const holdInfo = getItemHoldInfo(activeName);
+      const manualQty = parseInt(fcQtyEl.value, 10);
+      const qty = !isNaN(manualQty) && manualQty > 0 ? manualQty : (holdInfo.qty || 1);
+      const curCash = parseFloat(curEl.value) || 0;
+
+      fcAvgGrowthEl.textContent = `${info.absMonthly >= 0 ? '+' : ''}${info.absMonthly.toFixed(2)} G/мес`;
+      fcAvgGrowthEl.className = 'stat-value ' + (info.absMonthly > 0 ? 'good' : info.absMonthly < 0 ? 'bad' : '');
+
+      if (!g) {
+        fcNeededPriceEl.textContent = 'Нет цели';
+        fcPredictionEl.textContent = 'Добавь цель во вкладке «Цели»';
+        fcPredictionSubEl.textContent = '';
+        return;
+      }
+
+      const neededNet = Math.max(0, g.price - curCash);
+      const neededPricePerItem = neededNet / (0.8 * qty);
+      fcNeededPriceEl.textContent = `${neededPricePerItem.toFixed(2)} G`;
+
+      if (info.last.price >= neededPricePerItem) {
+        fcPredictionEl.textContent = 'Уже хватает!';
+        fcPredictionEl.className = 'stat-value good';
+        fcPredictionSubEl.textContent = `Текущая цена ${info.last.price.toFixed(2)} G × ${qty} шт (−20%) + баланс ${curCash.toFixed(0)} G покрывают «${g.name}».`;
+        return;
+      }
+
+      if (info.absMonthly <= 0) {
+        fcPredictionEl.textContent = 'Цена не растёт';
+        fcPredictionEl.className = 'stat-value bad';
+        fcPredictionSubEl.textContent = `По введённым месяцам предмет теряет или стоит на месте (${info.absMonthly.toFixed(2)} G/мес).`;
+        return;
+      }
+
+      const monthsNeeded = Math.ceil((neededPricePerItem - info.last.price) / info.absMonthly);
+      const targetMonthText = addMonths(info.last.month, monthsNeeded);
+
+      fcPredictionEl.textContent = `~${monthsNeeded} мес. (${targetMonthText})`;
+      fcPredictionEl.className = 'stat-value good';
+      fcPredictionSubEl.textContent =
+        `При линейном росте +${info.absMonthly.toFixed(2)} G/мес предмет «${activeName}» дорастёт до ${neededPricePerItem.toFixed(2)} G/шт (с учётом ${qty} шт и комиссии 20%). Это оценка, не гарантия.`;
+    }
+
+    function renderForecastItems(activeName) {
+      const names = Object.keys(priceHistory);
+      if (!names.length) {
+        fcItemsListEl.innerHTML = '<div class="empty">Пока нет данных по месяцам. Выбери предмет, месяц и цену выше.</div>';
+        return;
+      }
+
+      fcItemsListEl.innerHTML = names.map((name) => {
+        const pts = [...priceHistory[name]].sort((a, b) => a.month.localeCompare(b.month));
+        const info = analyzeSeries(pts);
+        const badge = info
+          ? `<span class="${info.absMonthly >= 0 ? 'good' : 'bad'}">${info.absMonthly >= 0 ? '+' : ''}${info.absMonthly.toFixed(2)} G/мес</span>`
+          : '<span style="color:var(--muted);">нужно ещё 1 мес.</span>';
+        const chips = pts.map((p) =>
+          `<span class="chip">${formatMonthRu(p.month)}: ${p.price.toFixed(2)} G <button onclick="removePricePoint('${name.replace(/'/g, "\'")}', '${p.month}')">×</button></span>`
+        ).join('');
+        return `
+          <div class="goal-card" style="${name === activeName ? 'border-color: var(--accent);' : ''}">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <div class="item-title marquee-box" style="cursor:pointer; flex:1;" onclick="selectForecastItem('${name.replace(/'/g, "\'")}')"><span class="marquee-inner">${name}</span></div>
+              <div style="font-size:0.78rem; font-weight:650; flex-shrink:0;">${badge}</div>
+            </div>
+            <div class="chips">${chips}</div>
+          </div>
+        `;
+      }).join('');
+      requestAnimationFrame(refreshMarquees);
+    }
+
+    window.selectForecastItem = (name) => {
+      fcItemNameEl.value = name;
+      updateForecast();
+    };
+
+    window.removePricePoint = (name, month) => {
+      if (!priceHistory[name]) return;
+      priceHistory[name] = priceHistory[name].filter((p) => p.month !== month);
+      if (!priceHistory[name].length) delete priceHistory[name];
+      setJSON('neo_price_history', priceHistory);
+      updateForecast();
+    };
+
+    document.getElementById('addPriceBtn').addEventListener('click', () => {
+      const name = fcItemNameEl.value.trim();
+      const month = fcMonthEl.value;
+      const price = parseFloat(fcPriceEl.value);
+      if (!name || !month || isNaN(price) || price <= 0) return;
+
+      if (!priceHistory[name]) priceHistory[name] = [];
+      const existing = priceHistory[name].find((p) => p.month === month);
+      if (existing) existing.price = price;
+      else priceHistory[name].push({ month, price });
+
+      setJSON('neo_price_history', priceHistory);
+      fcPriceEl.value = '';
+      updateForecast();
+    });
+
+    [fcItemNameEl, fcTargetGoalEl, fcQtyEl].forEach((el) => el.addEventListener('input', updateForecast));
+    fcTargetGoalEl.addEventListener('change', updateForecast);
+
+
+    // --- Автоматическая аналитика публичных цен ---
+    const MARKET_FEED_URL = 'https://raw.githubusercontent.com/AnatomikPerq/outfit-prices/data/prices.json';
+    const MARKET_SKINS_URL = 'https://raw.githubusercontent.com/AnatomikPerq/outfit-prices/main/skins.json';
+    const MARKET_HISTORY_URL = './data/market-history.json';
+    const marketSelectEl = document.getElementById('marketItemSelect');
+    const marketStatusEl = document.getElementById('marketDataStatus');
+    const marketCacheKey = 'neo_market_cache_v1';
+    let marketCatalog = [];
+    let marketFeed = null;
+    let marketHistory = null;
+    let marketLastUpdated = null;
+
+    function marketNorm(value) {
+      return String(value || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9а-яё]+/gi, '');
+    }
+    function marketPrice(value) {
+      const n = Number(value);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    }
+    function marketFmt(value) {
+      return value == null ? '—' : Number(value).toLocaleString('ru-RU', {maximumFractionDigits:2}) + ' G';
+    }
+    function marketPoints(item) {
+      return item && Array.isArray(item.history) ? item.history.filter(p => p && /^\d{4}-\d{2}$/.test(p.month) && marketPrice(p.price)).sort((a,b)=>a.month.localeCompare(b.month)) : [];
+    }
+    function marketDrawChart(points) {
+      const svg = document.getElementById('marketPriceChart');
+      if (!points.length) { svg.innerHTML = '<text x="160" y="76" text-anchor="middle" fill="rgba(243,245,250,.55)" font-size="11">История пока недоступна</text>'; return; }
+      const values = points.map(p=>Number(p.price));
+      const min = Math.min(...values), max = Math.max(...values);
+      const span = Math.max(1, max-min), left=12, right=308, top=12, bottom=124;
+      const coords = points.map((p,i)=>({x:left+(points.length===1?0:i*(right-left)/(points.length-1)),y:bottom-((p.price-min)/span)*(bottom-top)}));
+      const path = coords.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' ');
+      svg.innerHTML = '<path d="'+path+'" fill="none" stroke="#7aa7ff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+coords[coords.length-1].x+'" cy="'+coords[coords.length-1].y+'" r="4" fill="#7aa7ff"/><text x="12" y="144" fill="rgba(243,245,250,.55)" font-size="9">'+points[0].month+'</text><text x="308" y="144" text-anchor="end" fill="rgba(243,245,250,.55)" font-size="9">'+points[points.length-1].month+'</text><text x="12" y="9" fill="rgba(243,245,250,.55)" font-size="9">'+marketFmt(max)+'</text>';
+    }
+    function marketTrend(points, months) {
+      const recent = points.slice(-months);
+      if (recent.length < 2) return null;
+      const first=recent[0].price, last=recent[recent.length-1].price;
+      return first > 0 ? (last/first-1)*100 : null;
+    }
+    function marketEstimate(points, target, currentPrice) {
+      if (!target || target <= 0) return {text:'Задай целевую цену',detail:'Укажи цену, до которой хочешь оценить движение предмета.'};
+      if (!currentPrice || currentPrice <= 0) return {text:'Нет актуальной цены',detail:'Не удалось получить свежую котировку. Прогноз пока не рассчитывается.'};
+      if (currentPrice >= target) return {text:'Цель достигнута',detail:'Актуальная котировка уже не ниже заданной цены.'};
+      if (points.length < 6) return {text:'Пока мало истории',detail:'Доступно '+points.length+' месячных точек. Для сценарной оценки нужно хотя бы 6. Новые месячные цены будут добавляться автоматически.'};
+
+      const clean=points.map(p=>({month:p.month,price:Number(p.price)})).filter(p=>p.price>0).sort((a,b)=>a.month.localeCompare(b.month));
+      const changes=[];
+      for(let i=1;i<clean.length;i++){
+        const a=clean[i-1],b=clean[i];
+        const gap=(Number(b.month.slice(0,4))-Number(a.month.slice(0,4)))*12+(Number(b.month.slice(5,7))-Number(a.month.slice(5,7)));
+        if(gap===1) changes.push(Math.log(b.price/a.price));
+      }
+      if(changes.length<5) return {text:'Мало непрерывных данных',detail:'В истории '+clean.length+' точек, но между ними есть большие пропуски. Для оценки нужно минимум 5 последовательных месячных изменений.'};
+
+      const avg=arr=>arr.reduce((s,v)=>s+v,0)/arr.length;
+      const median=arr=>{const x=[...arr].sort((a,b)=>a-b);return x[Math.floor(x.length/2)];};
+      const pct=(arr,q)=>{const x=[...arr].sort((a,b)=>a-b);return x[Math.min(x.length-1,Math.floor((x.length-1)*q))];};
+      const trend=(n)=>{const x=changes.slice(-n);return x.length?((Math.exp(median(x))-1)*100):null;};
+      const t3=trend(3),t6=trend(6),t12=trend(12);
+      const sample=changes.slice(-12);
+      // Deterministic bootstrap: resample actual monthly returns, starting at today's quote.
+      let seed=Math.floor(currentPrice*100)+clean.length*7919+Math.floor(target*10);
+      const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+      const horizons=[1,3,6,12], simulations=1800, results={};
+      horizons.forEach(h=>{
+        const terminal=[];
+        let reached=0;
+        for(let s=0;s<simulations;s++){
+          let price=currentPrice,hit=false;
+          for(let m=1;m<=h;m++){
+            const r=sample[Math.floor(random()*sample.length)];
+            price*=Math.exp(Math.max(-1.5,Math.min(1.5,r)));
+            if(price>=target) hit=true;
+          }
+          terminal.push(price);
+          if(hit) reached++;
+        }
+        results[h]={prob:reached/simulations*100,low:pct(terminal,.1),mid:median(terminal),high:pct(terminal,.9)};
+      });
+      const confidence=clean.length>=36?'выше средней':clean.length>=18?'средняя':'предварительная';
+      const money=v=>v.toLocaleString('ru-RU',{maximumFractionDigits:1});
+      const line=h=>h+' мес.: '+results[h].prob.toFixed(0)+'% шанс касания цели · диапазон цены '+money(results[h].low)+'–'+money(results[h].high)+' G';
+      const recent='Тренд: 3 мес. '+(t3==null?'—':(t3>=0?'+':'')+t3.toFixed(1)+'%/мес.')+' · 6 мес. '+(t6==null?'—':(t6>=0?'+':'')+t6.toFixed(1)+'%/мес.')+' · 12 мес. '+(t12==null?'—':(t12>=0?'+':'')+t12.toFixed(1)+'%/мес.');
+      const best=results[12];
+      let label=best.prob>=70?'Высокая историческая частота':best.prob>=35?'Умеренная историческая частота':'Низкая историческая частота';
+      return {
+        text:'Сценарная оценка',
+        scenarios:{low:best.low,mid:best.mid,high:best.high,probabilities:Object.fromEntries(horizons.map(h=>[h,results[h].prob]))},
+        detail:recent+'\nНадёжность: '+confidence+' ('+clean.length+' точек). Сценарии рассчитаны по прошлым месячным колебаниям и не гарантируют будущий результат.'
+      };
+    }
+    function marketRender() {
+      const selectedId=marketSelectEl.value;
+      const targetInput=document.getElementById('marketTargetPrice');
+      const savedTargets=getJSON('neo_market_targets',{});
+      if(document.activeElement!==targetInput) targetInput.value=selectedId ? (savedTargets[selectedId] || '') : '';
+      const item=marketCatalog.find(x=>x.id===selectedId);
+      const current=item && marketFeed && marketFeed.prices ? marketPrice(marketFeed.prices[item.id]) : null;
+      const historyItem=item && marketHistory && marketHistory.items ? marketHistory.items[item.id] : null;
+      const points=marketPoints(historyItem);
+      document.getElementById('marketCurrentPrice').textContent=marketFmt(current);
+      const change=marketTrend(points,2);
+      const changeEl=document.getElementById('marketChange30');
+      changeEl.textContent=change==null?'—':(change>=0?'+':'')+change.toFixed(1)+'%';
+      changeEl.className='stat-value '+(change>0?'good':change<0?'bad':'');
+      marketDrawChart(points);
+      const target=marketPrice(document.getElementById('marketTargetPrice').value);
+      const forecast=marketEstimate(points,target,current);
+      document.getElementById('marketTargetForecast').textContent=forecast.text;
+      document.getElementById('marketForecastDetails').textContent=forecast.detail;
+      const scenarios=forecast.scenarios;
+      ['Low','Mid','High'].forEach(key=>{const el=document.getElementById('marketScenario'+key);if(el)el.textContent=scenarios?marketFmt(scenarios[key.toLowerCase()]):'—';});
+      [1,3,6,12].forEach(months=>{const el=document.getElementById('marketProb'+months);if(el)el.textContent=scenarios?Math.round(scenarios.probabilities[months])+'%':'—';});
+      const histDate=historyItem && historyItem.updated ? new Date(historyItem.updated).toLocaleDateString('ru-RU') : 'нет';
+      const currentDate=marketFeed && marketFeed.updated ? new Date(marketFeed.updated).toLocaleString('ru-RU') : 'неизвестно';
+      document.getElementById('marketSourceNote').textContent='Текущие цены: outfit-prices ('+currentDate+'). История: публичный Standoff 2 Market Tracker; точек: '+points.length+', последнее обновление набора: '+(marketHistory && marketHistory.updated ? new Date(marketHistory.updated).toLocaleDateString('ru-RU') : histDate)+'. Источники неофициальные.';
+    }
+    function marketPopulate() {
+      const old=marketSelectEl.value;
+      const query=marketNorm(document.getElementById('marketItemSearch').value);
+      const names=investments.map(p=>marketNorm(p.item)).filter(Boolean);
+      const list=marketCatalog
+        .map(item=>({...item, inHold:names.includes(marketNorm(item.name))}))
+        .filter(item=>!query || marketNorm(item.name).includes(query))
+        .sort((a,b)=>(Number(b.inHold)-Number(a.inHold)) || a.name.localeCompare(b.name,'ru'));
+      marketSelectEl.innerHTML='<option value="">Выбери предмет… ('+list.length+')</option>'+list.map(x=>'<option value="'+safeText(x.id)+'">'+(x.inHold?'★ ':'')+safeText(x.name)+'</option>').join('');
+      if(list.some(x=>x.id===old)) marketSelectEl.value=old;
+      else if(!query && list.length) marketSelectEl.value=list[0].id;
+      else marketSelectEl.value='';
+      marketRender();
+    }
+    async function marketLoad(force=false) {
+      const cached=getJSON(marketCacheKey,null);
+      if(cached && !force && Date.now()-cached.savedAt<6*60*60*1000) {
+        marketCatalog=cached.catalog||[]; marketFeed=cached.feed||null; marketHistory=cached.history||null;
+        marketPopulate();
+      }
+      marketStatusEl.textContent='Обновляем котировки и историю…';
+      try {
+        const responses=await Promise.all([
+          fetch(MARKET_FEED_URL,{cache:'no-store'}),
+          fetch(MARKET_SKINS_URL,{cache:'no-store'}),
+          fetch(MARKET_HISTORY_URL,{cache:'no-store'})
+        ]);
+        if(!responses[0].ok || !responses[1].ok) throw new Error('Источник текущих цен временно недоступен');
+        const feed=await responses[0].json(), skins=await responses[1].json();
+        let history=null;
+        if(responses[2].ok) history=await responses[2].json();
+        marketFeed=feed; marketCatalog=Array.isArray(skins)?skins:[];
+        if(history) marketHistory=history;
+        setJSON(marketCacheKey,{savedAt:Date.now(),catalog:marketCatalog,feed:marketFeed,history:marketHistory});
+        marketPopulate();
+        const historyState=marketHistory?'история загружена':'история появится после первого запуска обновления данных в GitHub';
+        marketStatusEl.textContent='Котировки обновлены · '+(feed.updated?new Date(feed.updated).toLocaleString('ru-RU'):'дата неизвестна')+' · '+historyState;
+      } catch(error) {
+        if(!marketFeed && cached) { marketCatalog=cached.catalog||[]; marketFeed=cached.feed||null; marketHistory=cached.history||null; marketPopulate(); }
+        marketStatusEl.textContent=marketFeed?'Не удалось обновить данные. Показан последний сохранённый снимок.':'Не удалось подключить источник: '+error.message;
+      }
+    }
+    marketSelectEl.addEventListener('change',marketRender);
+    document.getElementById('marketItemSearch').addEventListener('input',marketPopulate);
+    document.getElementById('marketTargetPrice').addEventListener('input',()=>{ const id=marketSelectEl.value; if(id){const targets=getJSON('neo_market_targets',{});targets[id]=document.getElementById('marketTargetPrice').value;setJSON('neo_market_targets',targets);} marketRender(); });
+    document.getElementById('marketRefreshBtn').addEventListener('click',()=>marketLoad(true));
+    const legacyForecast = updateLegacyForecast;
+    function updateForecast() {
+      legacyForecast();
+      if(marketCatalog.length) marketPopulate();
+      else marketRender();
+    }
+    marketLoad();
+
+    updateCalc();
+    renderDashboard();
+    renderInvestments();
+    renderHistory();
+    renderGoals();
+    updateForecast();
+  </script>
+</body>
+</html>
