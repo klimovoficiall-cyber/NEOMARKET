@@ -205,6 +205,7 @@
     input[type="number"],
     input[type="text"],
     input[type="month"],
+    input[type="search"],
     select {
       width: 100%;
       min-width: 0;
@@ -466,6 +467,28 @@
     .legacy-forecast-tools summary { color:var(--muted); font-size:.78rem; cursor:pointer; }
     .legacy-forecast-tools[open] summary { margin-bottom:12px; }
     @media(max-width:370px) { .scenario-grid { grid-template-columns:1fr; } .probability-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+  
+    #marketItemSearch {
+      display:block;
+      width:100%;
+      min-width:0;
+      margin:0 0 8px;
+      padding:11px 42px 11px 13px;
+      border:1px solid var(--border);
+      border-radius:14px;
+      background:rgba(8,10,18,.5);
+      color:var(--text);
+      font:600 .94rem inherit;
+      outline:none;
+      appearance:none;
+      -webkit-appearance:none;
+      color-scheme:dark;
+      transition:border-color .2s,box-shadow .2s;
+    }
+    #marketItemSearch::placeholder { color:var(--muted); opacity:.78; font-weight:450; }
+    #marketItemSearch:focus { border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-glow); }
+    #marketItemSearch::-webkit-search-cancel-button { filter:invert(1); opacity:.65; }
 
   </style>
 </head>
@@ -741,7 +764,7 @@
         <div class="item-sub" id="marketDataStatus" style="margin-top:8px;">Подключаем источники цен…</div>
         <div style="margin-top:12px;">
           <label for="marketItemSearch">Найти предмет · весь каталог, твой холд сверху</label>
-          <input id="marketItemSearch" type="search" placeholder="Например, AWM Winter Sport" style="margin-bottom:8px;">
+          <input id="marketItemSearch" type="search" placeholder="Например, AWM Winter Sport">
           <label for="marketItemSelect">Предмет</label>
           <select id="marketItemSelect"><option value="">Загружаем каталог…</option></select>
         </div>
