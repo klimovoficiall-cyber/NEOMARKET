@@ -1570,7 +1570,7 @@
         confidence=points.length>=36?'выше средней':points.length>=18?'средняя':'предварительная';
         const peers=marketPeerReturns(item).peer;
         if(peers.length>=5) {
-          sample=own.slice(-12).concat(peers.slice(-24));
+          sample=own.slice(-12).concat(peers.slice(-5));
           mode='смешанная модель: история предмета и похожие предметы';
         }
       } else if(dailyReturns.length>=14) {
@@ -1635,7 +1635,7 @@
       [1,3,6,12].forEach(months=>{const el=document.getElementById('marketProb'+months);if(el)el.textContent=scenarios?Math.round(scenarios.probabilities[months])+'%':'—';});
       const histDate=historyItem && historyItem.updated ? new Date(historyItem.updated).toLocaleDateString('ru-RU') : 'нет';
       const currentDate=marketFeed && marketFeed.updated ? new Date(marketFeed.updated).toLocaleString('ru-RU') : 'неизвестно';
-      document.getElementById('marketSourceNote').textContent='Текущие цены: outfit-prices ('+currentDate+'). История: публичный Standoff 2 Market Tracker; точек: '+points.length+', последнее обновление набора: '+(marketHistory && marketHistory.updated ? new Date(marketHistory.updated).toLocaleDateString('ru-RU') : histDate)+'. Источники неофициальные.';
+      document.getElementById('marketSourceNote').textContent='Текущие цены: outfit-prices ('+currentDate+'). История: Standoff 2 Market Tracker; месячных точек: '+points.length+'. Ежедневных снимков: '+(dailyEntry && dailyEntry.history ? dailyEntry.history.length : 0)+'. Данные обновлены: '+(marketHistory && marketHistory.updated ? new Date(marketHistory.updated).toLocaleDateString('ru-RU') : histDate)+'. Источники неофициальные.';
     }
     // --- Прогноз достижения цели по всему холду ---
     const goalForecastSelectEl = document.getElementById('goalForecastSelect');
