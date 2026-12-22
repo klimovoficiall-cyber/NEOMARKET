@@ -9,6 +9,8 @@ SKINS_URL = "https://raw.githubusercontent.com/AnatomikPerq/outfit-prices/main/s
 PRICES_URL = "https://raw.githubusercontent.com/AnatomikPerq/outfit-prices/data/prices.json"
 OUT = "data/market-history.json"
 SNAPSHOTS = "data/market-snapshots.json"
+DAILY_SNAPSHOTS = "data/market-daily-snapshots.json"
+DAILY_HISTORY = "data/market-daily-history.json"
 
 
 def get_json(url):
@@ -55,14 +57,23 @@ def load_snapshots():
         return {}
 
 
+def load_daily_snapshots():
+    try:
+        with open(DAILY_SNAPSHOTS, "r", encoding="utf-8") as file:
+            data = json.load(file)
+            return data.get("days", {}) if isinstance(data, dict) else {}
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
 def main():
     raw_history = get_json(HISTORY_URL)
     skins = get_json(SKINS_URL)
     feed = get_json(PRICES_URL)
     history = parse_history(raw_history)
 
-    # Keep one latest market snapshot per month. This gradually builds history
-    # for items missing from the older community history archive.
+    # Save daily quotes for every listed item. This gradually builds genuine
+    # history without inventing missing past prices.
     now = datetime.now(timezone.utc)
     month_key = now.strftime("%Y-%m")
     months = load_snapshots()
@@ -75,11 +86,13 @@ def main():
                 valid_prices[str(item_id)] = price
         except (TypeError, ValueError):
             continue
-    months[month_key] = {
-        "capturedAt": feed.get("updated") or now.isoformat(),
-        "prices": valid_prices
-    }
-    # Keep a rolling five-year monthly archive.
+    days = load_daily_snapshots()
+    day_key = now.strftime("%Y-%m-%d")
+    days[day_key] = {"capturedAt": feed.get("updated") or now.isoformat(), "prices": valid_prices}
+    days = dict(sorted(days.items())[-400:])
+    # Derive monthly points from the latest daily quote in each month.
+    for day, snapshot in sorted(days.items()):
+        months[day[:7]] = {"capturedAt": snapshot.get("capturedAt"), "prices": snapshot.get("prices", {})}
     months = dict(sorted(months.items())[-60:])
 
     items = {}
@@ -107,7 +120,23 @@ def main():
             entry["historyName"] = history_name
         items[item_id] = entry
 
+    daily_items = {}
+    for item_id in items:
+        series = []
+        for day, snapshot in sorted(days.items()):
+            value = snapshot.get("prices", {}).get(item_id)
+            if value:
+                series.append({"date": day, "price": value})
+        if series:
+            daily_items[item_id] = {"history": series}
+
     os.makedirs("data", exist_ok=True)
+    with open(DAILY_SNAPSHOTS, "w", encoding="utf-8") as file:
+        json.dump({"version": 1, "updated": now.isoformat(), "days": days},
+                  file, ensure_ascii=False, separators=(",", ":"))
+    with open(DAILY_HISTORY, "w", encoding="utf-8") as file:
+        json.dump({"version": 1, "updated": now.isoformat(), "items": daily_items},
+                  file, ensure_ascii=False, separators=(",", ":"))
     with open(SNAPSHOTS, "w", encoding="utf-8") as file:
         json.dump({"version": 1, "updated": now.isoformat(), "months": months},
                   file, ensure_ascii=False, separators=(",", ":"))
@@ -128,7 +157,7 @@ def main():
 
     print(
         f"Built {OUT}: {matched}/{len(items)} catalog items have history; "
-        f"{len(history)} archived names; {len(months)} monthly snapshots; "
+        f"{len(history)} archived names; {len(months)} monthly snapshots; {len(days)} daily snapshots; "
         f"current feed timestamp: {feed.get('updated', 'unknown')}"
     )
 

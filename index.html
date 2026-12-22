@@ -1495,6 +1495,7 @@
     let marketCatalog = [];
     let marketFeed = null;
     let marketHistory = null;
+    let marketDailyHistory = null;
     let marketLastUpdated = null;
 
     function marketNorm(value) {
@@ -1526,57 +1527,88 @@
       const first=recent[0].price, last=recent[recent.length-1].price;
       return first > 0 ? (last/first-1)*100 : null;
     }
-    function marketEstimate(points, target, currentPrice) {
+    function marketMonthlyReturns(points) {
+      const clean=(points||[]).map(p=>({month:p.month,price:Number(p.price)})).filter(p=>p.price>0).sort((a,b)=>a.month.localeCompare(b.month));
+      const out=[];
+      for(let i=1;i<clean.length;i++){
+        const x=clean[i-1],y=clean[i];
+        const gap=(Number(y.month.slice(0,4))-Number(x.month.slice(0,4)))*12+(Number(y.month.slice(5,7))-Number(x.month.slice(5,7)));
+        if(gap===1) out.push(Math.log(y.price/x.price));
+      }
+      return out;
+    }
+    function marketPeerReturns(item) {
+      const family=String(item && item.name || '').trim().split(/\s+/)[0].toLowerCase();
+      const peer=[], all=[];
+      (marketCatalog||[]).forEach(other=>{
+        if(!other || other.id===(item && item.id)) return;
+        const entry=marketHistory && marketHistory.items ? marketHistory.items[other.id] : null;
+        const returns=marketMonthlyReturns(marketPoints(entry)).slice(-12);
+        if(returns.length>=5) {
+          all.push(...returns);
+          const otherFamily=String(other.name||'').trim().split(/\s+/)[0].toLowerCase();
+          if(family && otherFamily===family) peer.push(...returns);
+        }
+      });
+      return {peer,all};
+    }
+    function marketEstimate(points, target, currentPrice, item, dailyEntry) {
       if (!target || target <= 0) return {text:'Задай целевую цену',detail:'Укажи цену, до которой хочешь оценить движение предмета.'};
       if (!currentPrice || currentPrice <= 0) return {text:'Нет актуальной цены',detail:'Не удалось получить свежую котировку. Прогноз пока не рассчитывается.'};
       if (currentPrice >= target) return {text:'Цель достигнута',detail:'Актуальная котировка уже не ниже заданной цены.'};
-      if (points.length < 6) return {text:'Пока мало истории',detail:'Доступно '+points.length+' месячных точек. Для сценарной оценки нужно хотя бы 6. Новые месячные цены будут добавляться автоматически.'};
-
-      const clean=points.map(p=>({month:p.month,price:Number(p.price)})).filter(p=>p.price>0).sort((a,b)=>a.month.localeCompare(b.month));
-      const changes=[];
-      for(let i=1;i<clean.length;i++){
-        const a=clean[i-1],b=clean[i];
-        const gap=(Number(b.month.slice(0,4))-Number(a.month.slice(0,4)))*12+(Number(b.month.slice(5,7))-Number(a.month.slice(5,7)));
-        if(gap===1) changes.push(Math.log(b.price/a.price));
+      const own=marketMonthlyReturns(points);
+      let sample=[],mode='собственная история',stepDays=1,confidence='предварительная';
+      const dailyPoints=dailyEntry && Array.isArray(dailyEntry.history) ? dailyEntry.history.filter(p=>p && /^\d{4}-\d{2}-\d{2}$/.test(p.date) && marketPrice(p.price)).sort((x,y)=>x.date.localeCompare(y.date)) : [];
+      const dailyReturns=[];
+      for(let i=1;i<dailyPoints.length;i++){
+        const x=dailyPoints[i-1],y=dailyPoints[i];
+        const gap=(Date.parse(y.date+'T00:00:00Z')-Date.parse(x.date+'T00:00:00Z'))/86400000;
+        if(gap===1) dailyReturns.push(Math.log(Number(y.price)/Number(x.price)));
       }
-      if(changes.length<5) return {text:'Мало непрерывных данных',detail:'В истории '+clean.length+' точек, но между ними есть большие пропуски. Для оценки нужно минимум 5 последовательных месячных изменений.'};
-
-      const avg=arr=>arr.reduce((s,v)=>s+v,0)/arr.length;
+      if(own.length>=5) {
+        sample=own.slice(-12);
+        confidence=points.length>=36?'выше средней':points.length>=18?'средняя':'предварительная';
+        const peers=marketPeerReturns(item).peer;
+        if(peers.length>=5) {
+          sample=own.slice(-12).concat(peers.slice(-5));
+          mode='смешанная модель: история предмета и похожие предметы';
+        }
+      } else if(dailyReturns.length>=14) {
+        sample=dailyReturns.slice(-60); stepDays=30;
+        mode='собственная ежедневная история'; confidence='низкая: мало ежедневных данных';
+      } else {
+        const peers=marketPeerReturns(item);
+        if(peers.peer.length>=5) {
+          sample=peers.peer.slice(-36); mode='похожие предметы той же категории'; confidence='низкая: прогноз по аналогам';
+        } else if(peers.all.length>=5) {
+          sample=peers.all.slice(-36); mode='общая динамика рынка'; confidence='очень низкая: рыночный ориентир';
+        }
+      }
+      if(sample.length<5) return {text:'Пока мало данных',detail:'Нет достаточной собственной истории или подходящих аналогов. Ежедневные снимки цен уже собираются — прогноз появится, когда накопится выборка.'};
       const median=arr=>{const x=[...arr].sort((a,b)=>a-b);return x[Math.floor(x.length/2)];};
       const pct=(arr,q)=>{const x=[...arr].sort((a,b)=>a-b);return x[Math.min(x.length-1,Math.floor((x.length-1)*q))];};
-      const trend=(n)=>{const x=changes.slice(-n);return x.length?((Math.exp(median(x))-1)*100):null;};
+      const trend=n=>{const x=own.slice(-n);return x.length?((Math.exp(median(x))-1)*100):null;};
       const t3=trend(3),t6=trend(6),t12=trend(12);
-      const sample=changes.slice(-12);
-      // Deterministic bootstrap: resample actual monthly returns, starting at today's quote.
-      let seed=Math.floor(currentPrice*100)+clean.length*7919+Math.floor(target*10);
+      let seed=Math.floor(currentPrice*100)+sample.length*7919+Math.floor(target*10);
       const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
       const horizons=[1,3,6,12], simulations=1800, results={};
       horizons.forEach(h=>{
-        const terminal=[];
-        let reached=0;
+        const terminal=[]; let reached=0;
         for(let s=0;s<simulations;s++){
           let price=currentPrice,hit=false;
-          for(let m=1;m<=h;m++){
-            const r=sample[Math.floor(random()*sample.length)];
-            price*=Math.exp(Math.max(-1.5,Math.min(1.5,r)));
+          for(let m=1;m<=h*stepDays;m++){
+            price*=Math.exp(Math.max(-1.5,Math.min(1.5,sample[Math.floor(random()*sample.length)])));
             if(price>=target) hit=true;
           }
-          terminal.push(price);
-          if(hit) reached++;
+          terminal.push(price); if(hit) reached++;
         }
         results[h]={prob:reached/simulations*100,low:pct(terminal,.1),mid:median(terminal),high:pct(terminal,.9)};
       });
-      const confidence=clean.length>=36?'выше средней':clean.length>=18?'средняя':'предварительная';
       const money=v=>v.toLocaleString('ru-RU',{maximumFractionDigits:1});
-      const line=h=>h+' мес.: '+results[h].prob.toFixed(0)+'% шанс касания цели · диапазон цены '+money(results[h].low)+'–'+money(results[h].high)+' G';
-      const recent='Тренд: 3 мес. '+(t3==null?'—':(t3>=0?'+':'')+t3.toFixed(1)+'%/мес.')+' · 6 мес. '+(t6==null?'—':(t6>=0?'+':'')+t6.toFixed(1)+'%/мес.')+' · 12 мес. '+(t12==null?'—':(t12>=0?'+':'')+t12.toFixed(1)+'%/мес.');
+      const recent='Тренд собственной истории: 3 мес. '+(t3==null?'—':(t3>=0?'+':'')+t3.toFixed(1)+'%/мес.')+' · 6 мес. '+(t6==null?'—':(t6>=0?'+':'')+t6.toFixed(1)+'%/мес.')+' · 12 мес. '+(t12==null?'—':(t12>=0?'+':'')+t12.toFixed(1)+'%/мес.');
       const best=results[12];
-      let label=best.prob>=70?'Высокая историческая частота':best.prob>=35?'Умеренная историческая частота':'Низкая историческая частота';
-      return {
-        text:'Сценарная оценка',
-        scenarios:{low:best.low,mid:best.mid,high:best.high,probabilities:Object.fromEntries(horizons.map(h=>[h,results[h].prob]))},
-        detail:recent+'\nНадёжность: '+confidence+' ('+clean.length+' точек). Сценарии рассчитаны по прошлым месячным колебаниям и не гарантируют будущий результат.'
-      };
+      return {text:'Сценарная оценка',scenarios:{low:best.low,mid:best.mid,high:best.high,probabilities:Object.fromEntries(horizons.map(h=>[h,results[h].prob]))},
+        detail:recent+'\nМодель: '+mode+'. Надёжность: '+confidence+'. '+(stepDays===30?'Расчёт использует ежедневные изменения, собранные в месячные шаги. ':'')+'Вероятности — частота достижения цели в симуляциях, не гарантия.'};
     }
     function marketRender() {
       const selectedId=marketSelectEl.value;
@@ -1594,7 +1626,8 @@
       changeEl.className='stat-value '+(change>0?'good':change<0?'bad':'');
       marketDrawChart(points);
       const target=marketPrice(document.getElementById('marketTargetPrice').value);
-      const forecast=marketEstimate(points,target,current);
+      const dailyEntry=marketDailyHistory && marketDailyHistory.items ? marketDailyHistory.items[selectedId] : null;
+      const forecast=marketEstimate(points,target,current,item,dailyEntry);
       document.getElementById('marketTargetForecast').textContent=forecast.text;
       document.getElementById('marketForecastDetails').textContent=forecast.detail;
       const scenarios=forecast.scenarios;
@@ -1602,7 +1635,7 @@
       [1,3,6,12].forEach(months=>{const el=document.getElementById('marketProb'+months);if(el)el.textContent=scenarios?Math.round(scenarios.probabilities[months])+'%':'—';});
       const histDate=historyItem && historyItem.updated ? new Date(historyItem.updated).toLocaleDateString('ru-RU') : 'нет';
       const currentDate=marketFeed && marketFeed.updated ? new Date(marketFeed.updated).toLocaleString('ru-RU') : 'неизвестно';
-      document.getElementById('marketSourceNote').textContent='Текущие цены: outfit-prices ('+currentDate+'). История: публичный Standoff 2 Market Tracker; точек: '+points.length+', последнее обновление набора: '+(marketHistory && marketHistory.updated ? new Date(marketHistory.updated).toLocaleDateString('ru-RU') : histDate)+'. Источники неофициальные.';
+      document.getElementById('marketSourceNote').textContent='Текущие цены: outfit-prices ('+currentDate+'). История: Standoff 2 Market Tracker; месячных точек: '+points.length+'. Ежедневных снимков: '+(dailyEntry && dailyEntry.history ? dailyEntry.history.length : 0)+'. Данные обновлены: '+(marketHistory && marketHistory.updated ? new Date(marketHistory.updated).toLocaleDateString('ru-RU') : histDate)+'. Источники неофициальные.';
     }
     // --- Прогноз достижения цели по всему холду ---
     const goalForecastSelectEl = document.getElementById('goalForecastSelect');
@@ -1731,7 +1764,7 @@
     async function marketLoad(force=false) {
       const cached=getJSON(marketCacheKey,null);
       if(cached && !force && Date.now()-cached.savedAt<6*60*60*1000) {
-        marketCatalog=cached.catalog||[]; marketFeed=cached.feed||null; marketHistory=cached.history||null;
+        marketCatalog=cached.catalog||[]; marketFeed=cached.feed||null; marketHistory=cached.history||null; marketDailyHistory=cached.dailyHistory||null;
         marketPopulate();
         renderGoalForecast();
       }
@@ -1740,21 +1773,23 @@
         const responses=await Promise.all([
           fetch(MARKET_FEED_URL,{cache:'no-store'}),
           fetch(MARKET_SKINS_URL,{cache:'no-store'}),
-          fetch(MARKET_HISTORY_URL,{cache:'no-store'})
+          fetch(MARKET_HISTORY_URL,{cache:'no-store'}),
+          fetch('./data/market-daily-history.json',{cache:'no-store'})
         ]);
         if(!responses[0].ok || !responses[1].ok) throw new Error('Источник текущих цен временно недоступен');
         const feed=await responses[0].json(), skins=await responses[1].json();
         let history=null;
         if(responses[2].ok) history=await responses[2].json();
+        let dailyHistory=null; if(responses[3] && responses[3].ok) dailyHistory=await responses[3].json();
         marketFeed=feed; marketCatalog=Array.isArray(skins)?skins:[];
-        if(history) marketHistory=history;
-        setJSON(marketCacheKey,{savedAt:Date.now(),catalog:marketCatalog,feed:marketFeed,history:marketHistory});
+        if(history) marketHistory=history; if(dailyHistory) marketDailyHistory=dailyHistory;
+        setJSON(marketCacheKey,{savedAt:Date.now(),catalog:marketCatalog,feed:marketFeed,history:marketHistory,dailyHistory:marketDailyHistory});
         marketPopulate();
         renderGoalForecast();
         const historyState=marketHistory?'история загружена':'история появится после первого запуска обновления данных в GitHub';
         marketStatusEl.textContent='Котировки обновлены · '+(feed.updated?new Date(feed.updated).toLocaleString('ru-RU'):'дата неизвестна')+' · '+historyState;
       } catch(error) {
-        if(!marketFeed && cached) { marketCatalog=cached.catalog||[]; marketFeed=cached.feed||null; marketHistory=cached.history||null; marketPopulate(); }
+        if(!marketFeed && cached) { marketCatalog=cached.catalog||[]; marketFeed=cached.feed||null; marketHistory=cached.history||null; marketDailyHistory=cached.dailyHistory||null; marketPopulate(); }
         marketStatusEl.textContent=marketFeed?'Не удалось обновить данные. Показан последний сохранённый снимок.':'Не удалось подключить источник: '+error.message;
       }
     }
