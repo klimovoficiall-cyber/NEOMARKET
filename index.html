@@ -1504,7 +1504,7 @@
     const MARKET_CATALOG_URL = './data/market-catalog.json';
     const marketSelectEl = document.getElementById('marketItemSelect');
     const marketStatusEl = document.getElementById('marketDataStatus');
-    const marketCacheKey = 'neo_market_cache_v2';
+    const marketCacheKey = 'neo_market_cache_v3';
     let marketCatalog = [];
     let marketFeed = null;
     let marketHistory = null;
@@ -1763,9 +1763,9 @@
       const collectionEl=document.getElementById('marketCollectionFilter');
       const categoryEl=document.getElementById('marketCategoryFilter');
       const selected={rarity:rarityEl.value,collection:collectionEl.value,category:categoryEl.value};
-      const rarityOrder=['Common','Uncommon','Rare','Epic','Legendary','Arcane'];
+      const rarityOrder=['Common','Uncommon','Rare','Epic','Legendary','Arcane','Nameless'];
       const rarities=rarityOrder.filter(x=>marketCatalog.some(item=>item.rarity===x)).concat([...new Set(marketCatalog.map(x=>x.rarity).filter(x=>x&&!rarityOrder.includes(x)))].sort());
-      const rarityNames={Common:'Обычная',Uncommon:'Необычная',Rare:'Редкая',Epic:'Эпическая',Legendary:'Легендарная',Arcane:'Аркана'};
+      const rarityNames={Common:'Обычная',Uncommon:'Необычная',Rare:'Редкая',Epic:'Эпическая',Legendary:'Легендарная',Arcane:'Аркана',Nameless:'Nameless'};
       const collections=[...new Set(marketCatalog.map(x=>x.collection).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
       const categories=[...new Map(marketCatalog.filter(x=>x.categoryKey).map(x=>[x.categoryKey,x.categoryLabel])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'ru'));
       rarityEl.innerHTML='<option value="">Любая редкость</option>'+rarities.map(x=>'<option value="'+safeText(x)+'">'+safeText(rarityNames[x]||x)+'</option>').join('');
@@ -1787,6 +1787,13 @@
         .map(item=>({...item,inHold:names.includes(marketNorm(item.name)),currentPrice:marketPrice(marketFeed && marketFeed.prices ? marketFeed.prices[item.id] : null)||marketPrice(item.price)}))
         .filter(item=>(!query||marketNorm(item.name).includes(query)||marketNorm(item.collection).includes(query))&&(!rarity||item.rarity===rarity)&&(!collection||item.collection===collection)&&(!category||item.categoryKey===category))
         .sort((a,b)=>{
+          const groupRank={weapon:0,knife:1,gloves:2,grenade:3,sticker:4,graffiti:5,charm:6,agent:7,container:8,other:9};
+          const group=(groupRank[a.kind]??99)-(groupRank[b.kind]??99);
+          if(group) return group;
+          if(a.kind==='weapon' && b.kind==='weapon') {
+            const model=a.weapon.localeCompare(b.weapon,'ru');
+            if(model) return model;
+          }
           if(sort==='price-asc')return (a.currentPrice??Infinity)-(b.currentPrice??Infinity)||a.name.localeCompare(b.name,'ru');
           if(sort==='name-asc')return a.name.localeCompare(b.name,'ru');
           if(sort==='hold')return Number(b.inHold)-Number(a.inHold)||((b.currentPrice??-1)-(a.currentPrice??-1))||a.name.localeCompare(b.name,'ru');
