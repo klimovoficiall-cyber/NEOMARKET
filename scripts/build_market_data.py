@@ -84,7 +84,7 @@ def classify_item(name, container_type=None):
         label = labels.get(container_type, "Контейнеры")
         return "container", label.lower().replace(" ", "-"), label, ""
     lower = text.lower()
-    knives = ("butterfly", "karambit", "kunai", "kukri", "stiletto", "mantis", "fang", "sting", "scorpion", "jkommando", "tanto", "dagger", "bayonet", "dual daggers")
+    knives = ("butterfly", "karambit", "kunai", "kukri", "stiletto", "mantis", "fang", "sting", "scorpion", "jkommando", "tanto", "dagger", "bayonet", "m9 bayonet", "dual daggers")
     if lower.startswith("gloves "):
         return "gloves", "gloves", "Перчатки", ""
     if any(lower.startswith(token) for token in knives):
