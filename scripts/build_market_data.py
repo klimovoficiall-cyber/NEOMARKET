@@ -11,6 +11,9 @@ OUT = "data/market-history.json"
 SNAPSHOTS = "data/market-snapshots.json"
 DAILY_SNAPSHOTS = "data/market-daily-snapshots.json"
 DAILY_HISTORY = "data/market-daily-history.json"
+CATALOG_URL = "https://raw.githubusercontent.com/standoffmarkettracker-design/standoff2-market-tracker/main/collections.json"
+CASES_URL = "https://raw.githubusercontent.com/standoffmarkettracker-design/standoff2-market-tracker/main/cases.json"
+CATALOG_OUT = "data/market-catalog.json"
 
 
 def get_json(url):
@@ -66,10 +69,70 @@ def load_daily_snapshots():
         return {}
 
 
+def classify_item(name, container_type=None):
+    text = str(name)
+    if container_type:
+        labels = {
+            "Box": "Боксы", "Weapon Crate": "Оружейные ящики", "Case": "Кейсы",
+            "Weapon Case": "Кейсы с оружием", "Event Case": "Ивент-кейсы",
+            "Sticker Pack": "Стикерпаки", "Major 2024 Sticker Pack": "Стикерпаки",
+            "Graffiti Pack": "Паки граффити", "Charm Pack": "Наборы брелоков",
+            "Gloves Case": "Кейсы с перчатками", "Knife Case": "Кейсы с ножами",
+            "Gift Case": "Подарочные кейсы", "Tactical Box": "Тактические боксы",
+            "Charms": "Наборы брелоков"
+        }
+        label = labels.get(container_type, "Контейнеры")
+        return "container", label.lower().replace(" ", "-"), label, ""
+    lower = text.lower()
+    knives = ("butterfly", "karambit", "kunai", "kukri", "stiletto", "mantis", "fang", "sting", "scorpion", "jkommando", "tanto", "dagger", "bayonet", "dual daggers")
+    if lower.startswith("gloves "):
+        return "gloves", "gloves", "Перчатки", ""
+    if any(lower.startswith(token) for token in knives):
+        return "knife", "knives", "Ножи", ""
+    if lower.startswith("sticker "):
+        return "sticker", "stickers", "Стикеры", ""
+    if lower.startswith("graffiti "):
+        return "graffiti", "graffiti", "Граффити", ""
+    if lower.startswith(("charm ", "chibi ")):
+        return "charm", "charms", "Брелоки и чиби", ""
+    weapon = text.split('"')[0].strip().split()[0] if text.strip() else ""
+    if weapon:
+        label = "Оружие: " + weapon
+        return "weapon", "weapon-" + norm(weapon), label, weapon
+    return "other", "other", "Прочее", ""
+
+
 def main():
     raw_history = get_json(HISTORY_URL)
     skins = get_json(SKINS_URL)
     feed = get_json(PRICES_URL)
+    collection_map = get_json(CATALOG_URL)
+    case_data = get_json(CASES_URL)
+    case_entries = case_data.get("cases", []) if isinstance(case_data, dict) else []
+    rarity_votes = {}
+    for case in case_entries:
+        for rarity, drops in (case.get("items") or {}).items():
+            for drop in drops or []:
+                key = norm(drop.get("name", ""))
+                if key:
+                    rarity_votes.setdefault(key, {}).setdefault(rarity, 0)
+                    rarity_votes[key][rarity] += 1
+    rarity_map = {key: max(votes, key=votes.get) for key, votes in rarity_votes.items()}
+    collection_map = {norm(name): value for name, value in collection_map.items()}
+    container_items = []
+    for case in case_entries:
+        name = case.get("name")
+        price = case.get("price")
+        if not name or not price or float(price) <= 0:
+            continue
+        item_id = "container-" + norm(name)
+        kind, category_key, category_label, weapon = classify_item(name, case.get("type"))
+        container_items.append({
+            "id": item_id, "name": name, "price": round(float(price), 4),
+            "rarity": None, "collection": case.get("collection") or "",
+            "kind": kind, "categoryKey": category_key, "categoryLabel": category_label,
+            "weapon": weapon, "containerType": case.get("type") or ""
+        })
     history = parse_history(raw_history)
 
     # Save daily quotes for every listed item. This gradually builds genuine
@@ -86,6 +149,8 @@ def main():
                 valid_prices[str(item_id)] = price
         except (TypeError, ValueError):
             continue
+    for container in container_items:
+        valid_prices[container["id"]] = container["price"]
     days = load_daily_snapshots()
     day_key = now.strftime("%Y-%m-%d")
     days[day_key] = {"capturedAt": feed.get("updated") or now.isoformat(), "prices": valid_prices}
@@ -115,10 +180,34 @@ def main():
         ordered = [{"month": month, "price": price} for month, price in sorted(points.items())]
         if ordered:
             matched += 1
+        kind, category_key, category_label, weapon = classify_item(skin["name"])
         entry = {"name": skin["name"], "history": ordered}
         if history_name:
             entry["historyName"] = history_name
         items[item_id] = entry
+
+    catalog_items = []
+    for skin in skins:
+        if not isinstance(skin, dict) or not skin.get("id") or not skin.get("name"):
+            continue
+        name = skin["name"]
+        kind, category_key, category_label, weapon = classify_item(name)
+        catalog_items.append({
+            "id": str(skin["id"]), "name": name,
+            "price": valid_prices.get(str(skin["id"])) or skin.get("price"),
+            "rarity": rarity_map.get(norm(name)),
+            "collection": collection_map.get(norm(name), ""),
+            "kind": kind, "categoryKey": category_key, "categoryLabel": category_label,
+            "weapon": weapon
+        })
+    catalog_items.extend(container_items)
+    for container in container_items:
+        points = []
+        for month, snapshot in sorted(months.items()):
+            value = snapshot.get("prices", {}).get(container["id"])
+            if value:
+                points.append({"month": month, "price": value})
+        items[container["id"]] = {"name": container["name"], "history": points}
 
     daily_items = {}
     for item_id in items:
@@ -154,10 +243,13 @@ def main():
     }
     with open(OUT, "w", encoding="utf-8") as file:
         json.dump(payload, file, ensure_ascii=False, separators=(",", ":"))
+    with open(CATALOG_OUT, "w", encoding="utf-8") as file:
+        json.dump({"version": 1, "updated": now.isoformat(), "items": catalog_items}, file, ensure_ascii=False, separators=(",", ":"))
 
     print(
         f"Built {OUT}: {matched}/{len(items)} catalog items have history; "
         f"{len(history)} archived names; {len(months)} monthly snapshots; {len(days)} daily snapshots; "
+        f"{len(container_items)} containers; {len(catalog_items)} catalog entries; "
         f"current feed timestamp: {feed.get('updated', 'unknown')}"
     )
 
