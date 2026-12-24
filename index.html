@@ -469,6 +469,10 @@
     @media(max-width:370px) { .scenario-grid { grid-template-columns:1fr; } .probability-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 
   
+    .market-filters { gap:8px; margin:8px 0; }
+    .market-filters > div { min-width:0; flex:1; }
+    .market-filters select { width:100%; min-width:0; font-size:.82rem; padding:10px 28px 10px 10px; }
+    @media(max-width:370px) { .market-filters { flex-direction:column; } }
     /* Принудительно сохраняем тёмный вид search-поля на Android/iOS WebView */
     input#marketItemSearch,
     input#marketItemSearch[type="search"] {
@@ -745,7 +749,15 @@
         <div class="item-sub" id="marketDataStatus" style="margin-top:8px;">Подключаем источники цен…</div>
         <div style="margin-top:12px;">
           <label for="marketItemSearch">Найти предмет · весь каталог, твой холд сверху</label>
-          <input id="marketItemSearch" type="search" placeholder="Например, AWM Winter Sport">
+          <input id="marketItemSearch" type="search" placeholder="Например, AWM Winter Sport или Gambit">
+          <div class="row market-filters">
+            <div><label for="marketSortFilter">Сортировка</label><select id="marketSortFilter"><option value="price-desc">Цена: сначала дорогие</option><option value="price-asc">Цена: сначала дешёвые</option><option value="name-asc">По названию</option><option value="hold">Сначала мой холд</option></select></div>
+            <div><label for="marketRarityFilter">Редкость</label><select id="marketRarityFilter"><option value="">Любая редкость</option></select></div>
+          </div>
+          <div class="row market-filters">
+            <div><label for="marketCollectionFilter">Коллекция</label><select id="marketCollectionFilter"><option value="">Все коллекции</option></select></div>
+            <div><label for="marketCategoryFilter">Категория / модель</label><select id="marketCategoryFilter"><option value="">Все категории</option></select></div>
+          </div>
           <label for="marketItemSelect">Предмет</label>
           <select id="marketItemSelect"><option value="">Загружаем каталог…</option></select>
         </div>
@@ -1489,9 +1501,10 @@
     const MARKET_FEED_URL = 'https://raw.githubusercontent.com/AnatomikPerq/outfit-prices/data/prices.json';
     const MARKET_SKINS_URL = 'https://raw.githubusercontent.com/AnatomikPerq/outfit-prices/main/skins.json';
     const MARKET_HISTORY_URL = './data/market-history.json';
+    const MARKET_CATALOG_URL = './data/market-catalog.json';
     const marketSelectEl = document.getElementById('marketItemSelect');
     const marketStatusEl = document.getElementById('marketDataStatus');
-    const marketCacheKey = 'neo_market_cache_v1';
+    const marketCacheKey = 'neo_market_cache_v2';
     let marketCatalog = [];
     let marketFeed = null;
     let marketHistory = null;
@@ -1538,7 +1551,6 @@
       return out;
     }
     function marketPeerReturns(item) {
-      const family=String(item && item.name || '').trim().split(/\s+/)[0].toLowerCase();
       const peer=[], all=[];
       (marketCatalog||[]).forEach(other=>{
         if(!other || other.id===(item && item.id)) return;
@@ -1546,8 +1558,7 @@
         const returns=marketMonthlyReturns(marketPoints(entry)).slice(-12);
         if(returns.length>=5) {
           all.push(...returns);
-          const otherFamily=String(other.name||'').trim().split(/\s+/)[0].toLowerCase();
-          if(family && otherFamily===family) peer.push(...returns);
+          if(item && item.kind && other.kind===item.kind && item.categoryKey && other.categoryKey===item.categoryKey) peer.push(...returns);
         }
       });
       return {peer,all};
@@ -1616,7 +1627,7 @@
       const savedTargets=getJSON('neo_market_targets',{});
       if(document.activeElement!==targetInput) targetInput.value=selectedId ? (savedTargets[selectedId] || '') : '';
       const item=marketCatalog.find(x=>x.id===selectedId);
-      const current=item && marketFeed && marketFeed.prices ? marketPrice(marketFeed.prices[item.id]) : null;
+      const current=item ? (marketPrice(marketFeed && marketFeed.prices ? marketFeed.prices[item.id] : null)||marketPrice(item.price)) : null;
       const historyItem=item && marketHistory && marketHistory.items ? marketHistory.items[item.id] : null;
       const points=marketPoints(historyItem);
       document.getElementById('marketCurrentPrice').textContent=marketFmt(current);
@@ -1747,17 +1758,43 @@
     }
     goalForecastSelectEl.addEventListener('change', renderGoalForecast);
 
+    function marketPopulateFilters() {
+      const rarityEl=document.getElementById('marketRarityFilter');
+      const collectionEl=document.getElementById('marketCollectionFilter');
+      const categoryEl=document.getElementById('marketCategoryFilter');
+      const selected={rarity:rarityEl.value,collection:collectionEl.value,category:categoryEl.value};
+      const rarityOrder=['Common','Uncommon','Rare','Epic','Legendary','Arcane'];
+      const rarities=rarityOrder.filter(x=>marketCatalog.some(item=>item.rarity===x)).concat([...new Set(marketCatalog.map(x=>x.rarity).filter(x=>x&&!rarityOrder.includes(x)))].sort());
+      const rarityNames={Common:'Обычная',Uncommon:'Необычная',Rare:'Редкая',Epic:'Эпическая',Legendary:'Легендарная',Arcane:'Аркана'};
+      const collections=[...new Set(marketCatalog.map(x=>x.collection).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
+      const categories=[...new Map(marketCatalog.filter(x=>x.categoryKey).map(x=>[x.categoryKey,x.categoryLabel])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'ru'));
+      rarityEl.innerHTML='<option value="">Любая редкость</option>'+rarities.map(x=>'<option value="'+safeText(x)+'">'+safeText(rarityNames[x]||x)+'</option>').join('');
+      collectionEl.innerHTML='<option value="">Все коллекции</option>'+collections.map(x=>'<option value="'+safeText(x)+'">'+safeText(x)+'</option>').join('');
+      categoryEl.innerHTML='<option value="">Все категории</option>'+categories.map(([k,v])=>'<option value="'+safeText(k)+'">'+safeText(v)+'</option>').join('');
+      if(rarities.includes(selected.rarity))rarityEl.value=selected.rarity;
+      if(collections.includes(selected.collection))collectionEl.value=selected.collection;
+      if(categories.some(([k])=>k===selected.category))categoryEl.value=selected.category;
+    }
     function marketPopulate() {
       const old=marketSelectEl.value;
       const query=marketNorm(document.getElementById('marketItemSearch').value);
       const names=investments.map(p=>marketNorm(p.item)).filter(Boolean);
+      const rarity=document.getElementById('marketRarityFilter').value;
+      const collection=document.getElementById('marketCollectionFilter').value;
+      const category=document.getElementById('marketCategoryFilter').value;
+      const sort=document.getElementById('marketSortFilter').value;
       const list=marketCatalog
-        .map(item=>({...item, inHold:names.includes(marketNorm(item.name))}))
-        .filter(item=>!query || marketNorm(item.name).includes(query))
-        .sort((a,b)=>(Number(b.inHold)-Number(a.inHold)) || a.name.localeCompare(b.name,'ru'));
-      marketSelectEl.innerHTML='<option value="">Выбери предмет… ('+list.length+')</option>'+list.map(x=>'<option value="'+safeText(x.id)+'">'+(x.inHold?'★ ':'')+safeText(x.name)+'</option>').join('');
-      if(list.some(x=>x.id===old)) marketSelectEl.value=old;
-      else if(!query && list.length) marketSelectEl.value=list[0].id;
+        .map(item=>({...item,inHold:names.includes(marketNorm(item.name)),currentPrice:marketPrice(marketFeed && marketFeed.prices ? marketFeed.prices[item.id] : null)||marketPrice(item.price)}))
+        .filter(item=>(!query||marketNorm(item.name).includes(query)||marketNorm(item.collection).includes(query))&&(!rarity||item.rarity===rarity)&&(!collection||item.collection===collection)&&(!category||item.categoryKey===category))
+        .sort((a,b)=>{
+          if(sort==='price-asc')return (a.currentPrice??Infinity)-(b.currentPrice??Infinity)||a.name.localeCompare(b.name,'ru');
+          if(sort==='name-asc')return a.name.localeCompare(b.name,'ru');
+          if(sort==='hold')return Number(b.inHold)-Number(a.inHold)||((b.currentPrice??-1)-(a.currentPrice??-1))||a.name.localeCompare(b.name,'ru');
+          return ((b.currentPrice??-1)-(a.currentPrice??-1))||a.name.localeCompare(b.name,'ru');
+        });
+      marketSelectEl.innerHTML='<option value="">Выбери предмет… ('+list.length+')</option>'+list.map(x=>'<option value="'+safeText(x.id)+'">'+(x.inHold?'★ ':'')+safeText(x.name)+(x.currentPrice?' · '+marketFmt(x.currentPrice):'')+'</option>').join('');
+      if(list.some(x=>x.id===old))marketSelectEl.value=old;
+      else if(list.length)marketSelectEl.value=list[0].id;
       else marketSelectEl.value='';
       marketRender();
     }
@@ -1765,7 +1802,7 @@
       const cached=getJSON(marketCacheKey,null);
       if(cached && !force && Date.now()-cached.savedAt<6*60*60*1000) {
         marketCatalog=cached.catalog||[]; marketFeed=cached.feed||null; marketHistory=cached.history||null; marketDailyHistory=cached.dailyHistory||null;
-        marketPopulate();
+        marketPopulateFilters(); marketPopulate();
         renderGoalForecast();
       }
       marketStatusEl.textContent='Обновляем котировки и историю…';
@@ -1774,17 +1811,19 @@
           fetch(MARKET_FEED_URL,{cache:'no-store'}),
           fetch(MARKET_SKINS_URL,{cache:'no-store'}),
           fetch(MARKET_HISTORY_URL,{cache:'no-store'}),
-          fetch('./data/market-daily-history.json',{cache:'no-store'})
+          fetch('./data/market-daily-history.json',{cache:'no-store'}),
+          fetch(MARKET_CATALOG_URL,{cache:'no-store'})
         ]);
         if(!responses[0].ok || !responses[1].ok) throw new Error('Источник текущих цен временно недоступен');
         const feed=await responses[0].json(), skins=await responses[1].json();
         let history=null;
         if(responses[2].ok) history=await responses[2].json();
         let dailyHistory=null; if(responses[3] && responses[3].ok) dailyHistory=await responses[3].json();
-        marketFeed=feed; marketCatalog=Array.isArray(skins)?skins:[];
+        let enriched=null; if(responses[4] && responses[4].ok) enriched=await responses[4].json();
+        marketFeed=feed; marketCatalog=enriched && Array.isArray(enriched.items) ? enriched.items : (Array.isArray(skins)?skins:[]);
         if(history) marketHistory=history; if(dailyHistory) marketDailyHistory=dailyHistory;
         setJSON(marketCacheKey,{savedAt:Date.now(),catalog:marketCatalog,feed:marketFeed,history:marketHistory,dailyHistory:marketDailyHistory});
-        marketPopulate();
+        marketPopulateFilters(); marketPopulate();
         renderGoalForecast();
         const historyState=marketHistory?'история загружена':'история появится после первого запуска обновления данных в GitHub';
         marketStatusEl.textContent='Котировки обновлены · '+(feed.updated?new Date(feed.updated).toLocaleString('ru-RU'):'дата неизвестна')+' · '+historyState;
@@ -1795,6 +1834,7 @@
     }
     marketSelectEl.addEventListener('change',marketRender);
     document.getElementById('marketItemSearch').addEventListener('input',marketPopulate);
+    ['marketSortFilter','marketRarityFilter','marketCollectionFilter','marketCategoryFilter'].forEach(id=>document.getElementById(id).addEventListener('change',marketPopulate));
     document.getElementById('marketTargetPrice').addEventListener('input',()=>{ const id=marketSelectEl.value; if(id){const targets=getJSON('neo_market_targets',{});targets[id]=document.getElementById('marketTargetPrice').value;setJSON('neo_market_targets',targets);} marketRender(); });
     document.getElementById('marketRefreshBtn').addEventListener('click',()=>marketLoad(true));
     const legacyForecast = updateLegacyForecast;
