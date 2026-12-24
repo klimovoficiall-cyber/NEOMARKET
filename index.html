@@ -1551,7 +1551,6 @@
       return out;
     }
     function marketPeerReturns(item) {
-      const family=String(item && item.name || '').trim().split(/\s+/)[0].toLowerCase();
       const peer=[], all=[];
       (marketCatalog||[]).forEach(other=>{
         if(!other || other.id===(item && item.id)) return;
@@ -1559,8 +1558,7 @@
         const returns=marketMonthlyReturns(marketPoints(entry)).slice(-12);
         if(returns.length>=5) {
           all.push(...returns);
-          const otherFamily=String(other.name||'').trim().split(/\s+/)[0].toLowerCase();
-          if(family && otherFamily===family) peer.push(...returns);
+          if(item && item.kind && other.kind===item.kind && item.categoryKey && other.categoryKey===item.categoryKey) peer.push(...returns);
         }
       });
       return {peer,all};
@@ -1791,8 +1789,8 @@
         .sort((a,b)=>{
           if(sort==='price-asc')return (a.currentPrice??Infinity)-(b.currentPrice??Infinity)||a.name.localeCompare(b.name,'ru');
           if(sort==='name-asc')return a.name.localeCompare(b.name,'ru');
-          if(sort==='hold')return Number(b.inHold)-Number(a.inHold)||a.name.localeCompare(b.name,'ru');
-          return (Number(b.inHold)-Number(a.inHold))||((b.currentPrice??-1)-(a.currentPrice??-1))||a.name.localeCompare(b.name,'ru');
+          if(sort==='hold')return Number(b.inHold)-Number(a.inHold)||((b.currentPrice??-1)-(a.currentPrice??-1))||a.name.localeCompare(b.name,'ru');
+          return ((b.currentPrice??-1)-(a.currentPrice??-1))||a.name.localeCompare(b.name,'ru');
         });
       marketSelectEl.innerHTML='<option value="">Выбери предмет… ('+list.length+')</option>'+list.map(x=>'<option value="'+safeText(x.id)+'">'+(x.inHold?'★ ':'')+safeText(x.name)+(x.currentPrice?' · '+marketFmt(x.currentPrice):'')+'</option>').join('');
       if(list.some(x=>x.id===old))marketSelectEl.value=old;
