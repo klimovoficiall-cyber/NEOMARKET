@@ -769,8 +769,9 @@
           </div>
           <div class="row market-filters">
             <div><label for="marketCollectionFilter">Коллекция</label><select id="marketCollectionFilter"><option value="">Все коллекции</option></select></div>
-            <div class="market-category-picker"><label>Категория / модель</label><details id="marketCategoryPicker"><summary id="marketCategorySummary">Все категории</summary><div id="marketCategoryTree" class="market-category-tree"></div></details></div>
+            <div><label for="marketNeutralCategoryFilter">Быстрая категория</label><select id="marketNeutralCategoryFilter"><option value="">Все категории</option><option value="sticker">Стикеры</option><option value="graffiti">Граффити</option><option value="charm">Брелоки</option><option value="agent">Персонажи</option><option value="container">Кейсы, боксы и паки</option></select></div>
           </div>
+          <div class="market-category-picker"><label>Дополнительная группировка</label><details id="marketCategoryPicker"><summary id="marketCategorySummary">Все категории</summary><div id="marketCategoryTree" class="market-category-tree"></div></details></div>
           <label>Выбор предметов · можно отметить несколько</label><div id="marketMultiItems" class="market-multi-items"><div class="item-sub">Загружаем каталог…</div></div><label for="marketItemSelect">Предмет для графика и прогноза</label><select id="marketItemSelect"><option value="">Выбери один предмет для прогноза…</option></select>
         </div>
         <div class="row" style="margin-top:10px;">
@@ -1815,10 +1816,10 @@
     }
     function marketPopulate() {
       const old=marketSelectEl.value,query=marketNorm(document.getElementById('marketItemSearch').value),names=investments.map(p=>marketNorm(p.item)).filter(Boolean);
-      const rarity=document.getElementById('marketRarityFilter').value,collection=document.getElementById('marketCollectionFilter').value,sort=document.getElementById('marketSortFilter').value;
+      const rarity=document.getElementById('marketRarityFilter').value,collection=document.getElementById('marketCollectionFilter').value,sort=document.getElementById('marketSortFilter').value,neutralCategory=document.getElementById('marketNeutralCategoryFilter').value;
       const groupSet=new Set(marketSelectedGroups),modelSet=new Set(marketSelectedModels);
       const list=marketCatalog.map(item=>({...item,inHold:names.includes(marketNorm(item.name)),currentPrice:marketPrice(marketFeed&&marketFeed.prices?marketFeed.prices[item.id]:null)||marketPrice(item.price)}))
-        .filter(item=>{const group=marketItemGroup(item),model=item.kind==='weapon'?(item.weapon||'Другое'):null;const categoryOk=!groupSet.size&&!modelSet.size||groupSet.has(group)||(model&&modelSet.has(model));return categoryOk&&(!query||marketNorm(item.name).includes(query)||marketNorm(item.collection).includes(query))&&(!rarity||item.rarity===rarity)&&(!collection||item.collection===collection);})
+        .filter(item=>{const group=marketItemGroup(item),model=item.kind==='weapon'?(item.weapon||'Другое'):null;const categoryOk=!groupSet.size&&!modelSet.size||groupSet.has(group)||(model&&modelSet.has(model));const neutralCategoryOk=!neutralCategory||item.kind===neutralCategory;return neutralCategoryOk&&categoryOk&&(!query||marketNorm(item.name).includes(query)||marketNorm(item.collection).includes(query))&&(!rarity||item.rarity===rarity)&&(!collection||item.collection===collection);})
         .sort((a,b)=>{const order=['Пистолеты','Штурмовые винтовки','Снайперские винтовки','Пистолеты-пулемёты','Дробовики','Пулемёты','Другое оружие','Ножи','Перчатки','Гранаты','Стикеры','Граффити','Брелоки','Персонажи','Кейсы, боксы и паки','Прочее'];const g=order.indexOf(marketItemGroup(a))-order.indexOf(marketItemGroup(b));if(g)return g;if(marketItemGroup(a)===marketItemGroup(b)&&a.kind==='weapon'&&b.kind==='weapon'){const m=a.weapon.localeCompare(b.weapon,'ru');if(m)return m;}if(sort==='price-asc')return(a.currentPrice??Infinity)-(b.currentPrice??Infinity)||a.name.localeCompare(b.name,'ru');if(sort==='name-asc')return a.name.localeCompare(b.name,'ru');if(sort==='hold')return Number(b.inHold)-Number(a.inHold)||((b.currentPrice??-1)-(a.currentPrice??-1));return((b.currentPrice??-1)-(a.currentPrice??-1))||a.name.localeCompare(b.name,'ru');});
       marketPopulateMultiItems(list);
       marketSelectEl.innerHTML='<option value="">Выбери предмет для прогноза… ('+list.length+')</option>'+list.map(x=>'<option value="'+safeText(x.id)+'">'+(x.inHold?'★ ':'')+safeText(x.name)+(x.currentPrice?' · '+marketFmt(x.currentPrice):'')+'</option>').join('');
@@ -1861,7 +1862,7 @@
     }
     marketSelectEl.addEventListener('change',marketRender);
     document.getElementById('marketItemSearch').addEventListener('input',marketPopulate);
-    ['marketSortFilter','marketRarityFilter','marketCollectionFilter'].forEach(id=>document.getElementById(id).addEventListener('change',marketPopulate));
+    ['marketSortFilter','marketRarityFilter','marketCollectionFilter','marketNeutralCategoryFilter'].forEach(id=>document.getElementById(id).addEventListener('change',marketPopulate));
     document.getElementById('marketTargetPrice').addEventListener('input',()=>{ const id=marketSelectEl.value; if(id){const targets=getJSON('neo_market_targets',{});targets[id]=document.getElementById('marketTargetPrice').value;setJSON('neo_market_targets',targets);} marketRender(); });
     document.getElementById('marketRefreshBtn').addEventListener('click',()=>marketLoad(true));
     const legacyForecast = updateLegacyForecast;
