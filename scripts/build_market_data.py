@@ -13,6 +13,7 @@ DAILY_SNAPSHOTS = "data/market-daily-snapshots.json"
 DAILY_HISTORY = "data/market-daily-history.json"
 CATALOG_URL = "https://raw.githubusercontent.com/standoffmarkettracker-design/standoff2-market-tracker/main/collections.json"
 CASES_URL = "https://raw.githubusercontent.com/standoffmarkettracker-design/standoff2-market-tracker/main/cases.json"
+ITEMS_META_URL = "https://raw.githubusercontent.com/standoffmarkettracker-design/standoff2-market-tracker/main/items.json"
 CATALOG_OUT = "data/market-catalog.json"
 
 
@@ -69,9 +70,13 @@ def load_daily_snapshots():
         return {}
 
 
-def classify_item(name, container_type=None):
+def classify_item(name, item_type=None, container_type=None):
     text = str(name)
-    if container_type:
+    source_type = str(item_type or container_type or "").strip()
+    if source_type in ("Box", "Weapon Crate", "Case", "Weapon Case", "Event Case",
+                       "Sticker Pack", "Major 2024 Sticker Pack", "Graffiti Pack",
+                       "Charm Pack", "Gloves Case", "Knife Case", "Gift Case",
+                       "Tactical Box", "Gift Box", "Fragment", "Knife Case"):
         labels = {
             "Box": "Боксы", "Weapon Crate": "Оружейные ящики", "Case": "Кейсы",
             "Weapon Case": "Кейсы с оружием", "Event Case": "Ивент-кейсы",
@@ -79,28 +84,39 @@ def classify_item(name, container_type=None):
             "Graffiti Pack": "Паки граффити", "Charm Pack": "Наборы брелоков",
             "Gloves Case": "Кейсы с перчатками", "Knife Case": "Кейсы с ножами",
             "Gift Case": "Подарочные кейсы", "Tactical Box": "Тактические боксы",
-            "Charms": "Наборы брелоков"
+            "Gift Box": "Подарочные боксы", "Fragment": "Фрагменты"
         }
-        label = labels.get(container_type, "Контейнеры")
-        return "container", label.lower().replace(" ", "-"), label, ""
-    lower = text.lower()
-    knives = ("butterfly", "karambit", "kunai", "kukri", "stiletto", "mantis", "fang", "sting", "scorpion", "jkommando", "tanto", "dagger", "bayonet", "m9 bayonet", "dual daggers")
-    if lower.startswith("gloves "):
-        return "gloves", "gloves", "Перчатки", ""
-    if any(lower.startswith(token) for token in knives):
+        label = labels.get(source_type, "Контейнеры")
+        return "container", "container-" + norm(source_type), label, ""
+    if source_type == "Knife":
         return "knife", "knives", "Ножи", ""
-    if lower.startswith("sticker "):
+    if source_type == "Gloves":
+        return "gloves", "gloves", "Перчатки", ""
+    if source_type == "Sticker":
         return "sticker", "stickers", "Стикеры", ""
-    if lower.startswith("graffiti "):
+    if source_type == "Sticker Pack":
+        return "container", "container-sticker-pack", "Стикерпаки", ""
+    if source_type == "Graffiti":
         return "graffiti", "graffiti", "Граффити", ""
-    if lower.startswith(("charm ", "chibi ")):
-        return "charm", "charms", "Брелоки и чиби", ""
-    weapon = text.split('"')[0].strip().split()[0] if text.strip() else ""
-    if weapon:
-        label = "Оружие: " + weapon
-        return "weapon", "weapon-" + norm(weapon), label, weapon
+    if source_type == "Graffiti Pack":
+        return "container", "container-graffiti-pack", "Паки граффити", ""
+    if source_type == "Charm":
+        return "charm", "charms", "Брелоки", ""
+    if source_type == "Charm Pack":
+        return "container", "container-charm-pack", "Наборы брелоков", ""
+    if source_type == "Agent":
+        return "agent", "agents", "Персонажи", ""
+    if source_type == "Gift Box":
+        return "container", "container-gift-box", "Подарочные боксы", ""
+    lower = text.lower()
+    if lower.startswith(("he grenade", "smoke grenade", "flash grenade", "molotov", "incendiary")):
+        weapon = text.split('"')[0].strip().split()[0]
+        return "grenade", "grenades", "Гранаты", weapon
+    if source_type == "Weapon Skin" or not source_type:
+        weapon = text.split('"')[0].strip().split()[0] if text.strip() else ""
+        if weapon:
+            return "weapon", "weapon-" + norm(weapon), "Оружие · " + weapon, weapon
     return "other", "other", "Прочее", ""
-
 
 def main():
     raw_history = get_json(HISTORY_URL)
@@ -108,6 +124,8 @@ def main():
     feed = get_json(PRICES_URL)
     collection_map = get_json(CATALOG_URL)
     case_data = get_json(CASES_URL)
+    item_meta = get_json(ITEMS_META_URL)
+    item_meta_map = {norm(x.get('name', '')): x for x in item_meta if isinstance(x, dict) and x.get('name')}
     case_entries = case_data.get("cases", []) if isinstance(case_data, dict) else []
     rarity_votes = {}
     for case in case_entries:
@@ -126,7 +144,7 @@ def main():
         if not name or not price or float(price) <= 0:
             continue
         item_id = "container-" + norm(name)
-        kind, category_key, category_label, weapon = classify_item(name, case.get("type"))
+        kind, category_key, category_label, weapon = classify_item(name, case.get("type"), case.get("type"))
         container_items.append({
             "id": item_id, "name": name, "price": round(float(price), 4),
             "rarity": None, "collection": case.get("collection") or "",
@@ -191,14 +209,15 @@ def main():
         if not isinstance(skin, dict) or not skin.get("id") or not skin.get("name"):
             continue
         name = skin["name"]
-        kind, category_key, category_label, weapon = classify_item(name)
+        meta = item_meta_map.get(norm(name), {})
+        kind, category_key, category_label, weapon = classify_item(name, meta.get('type'))
         catalog_items.append({
             "id": str(skin["id"]), "name": name,
             "price": valid_prices.get(str(skin["id"])) or skin.get("price"),
-            "rarity": rarity_map.get(norm(name)),
+            "rarity": meta.get("rarity") or rarity_map.get(norm(name)),
             "collection": collection_map.get(norm(name), ""),
             "kind": kind, "categoryKey": category_key, "categoryLabel": category_label,
-            "weapon": weapon
+            "weapon": weapon, "sourceType": meta.get("type") or ""
         })
     catalog_items.extend(container_items)
     for container in container_items:
