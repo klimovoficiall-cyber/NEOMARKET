@@ -1504,7 +1504,7 @@
     const MARKET_CATALOG_URL = './data/market-catalog.json';
     const marketSelectEl = document.getElementById('marketItemSelect');
     const marketStatusEl = document.getElementById('marketDataStatus');
-    const marketCacheKey = 'neo_market_cache_v1';
+    const marketCacheKey = 'neo_market_cache_v2';
     let marketCatalog = [];
     let marketFeed = null;
     let marketHistory = null;
@@ -1765,10 +1765,12 @@
       const collectionEl=document.getElementById('marketCollectionFilter');
       const categoryEl=document.getElementById('marketCategoryFilter');
       const selected={rarity:rarityEl.value,collection:collectionEl.value,category:categoryEl.value};
-      const rarities=[...new Set(marketCatalog.map(x=>x.rarity).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
+      const rarityOrder=['Common','Uncommon','Rare','Epic','Legendary','Arcane'];
+      const rarities=rarityOrder.filter(x=>marketCatalog.some(item=>item.rarity===x)).concat([...new Set(marketCatalog.map(x=>x.rarity).filter(x=>x&&!rarityOrder.includes(x)))].sort());
+      const rarityNames={Common:'Обычная',Uncommon:'Необычная',Rare:'Редкая',Epic:'Эпическая',Legendary:'Легендарная',Arcane:'Аркана'};
       const collections=[...new Set(marketCatalog.map(x=>x.collection).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
       const categories=[...new Map(marketCatalog.filter(x=>x.categoryKey).map(x=>[x.categoryKey,x.categoryLabel])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'ru'));
-      rarityEl.innerHTML='<option value="">Любая редкость</option>'+rarities.map(x=>'<option value="'+safeText(x)+'">'+safeText(x)+'</option>').join('');
+      rarityEl.innerHTML='<option value="">Любая редкость</option>'+rarities.map(x=>'<option value="'+safeText(x)+'">'+safeText(rarityNames[x]||x)+'</option>').join('');
       collectionEl.innerHTML='<option value="">Все коллекции</option>'+collections.map(x=>'<option value="'+safeText(x)+'">'+safeText(x)+'</option>').join('');
       categoryEl.innerHTML='<option value="">Все категории</option>'+categories.map(([k,v])=>'<option value="'+safeText(k)+'">'+safeText(v)+'</option>').join('');
       if(rarities.includes(selected.rarity))rarityEl.value=selected.rarity;
