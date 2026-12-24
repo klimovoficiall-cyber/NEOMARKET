@@ -469,6 +469,19 @@
     @media(max-width:370px) { .scenario-grid { grid-template-columns:1fr; } .probability-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 
   
+    .market-category-picker details { position:relative; }
+    .market-category-picker summary { list-style:none; cursor:pointer; padding:11px 12px; border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,.045); color:var(--text); }
+    .market-category-picker summary::-webkit-details-marker { display:none; }
+    .market-category-tree { max-height:310px; overflow:auto; margin-top:7px; padding:9px; border:1px solid var(--line); border-radius:12px; background:#151922; }
+    .market-tree-group { margin:4px 0; }
+    .market-tree-head { display:flex; align-items:center; gap:8px; padding:7px 4px; font-weight:650; }
+    .market-tree-children { margin-left:20px; border-left:1px solid rgba(255,255,255,.12); padding-left:9px; }
+    .market-tree-child { display:flex; align-items:center; gap:8px; padding:6px 4px; font-size:.9rem; }
+    .market-category-tree input,.market-multi-items input { width:17px; height:17px; accent-color:#a9b9ff; flex:0 0 auto; }
+    .market-multi-items { max-height:260px; overflow:auto; border:1px solid var(--line); border-radius:12px; padding:7px 10px; background:rgba(255,255,255,.025); }
+    .market-multi-item { display:flex; align-items:center; gap:9px; padding:7px 2px; border-bottom:1px solid rgba(255,255,255,.06); font-size:.88rem; }
+    .market-multi-toolbar { display:flex; justify-content:space-between; gap:8px; margin:5px 0 8px; font-size:.8rem; }
+    .market-multi-toolbar button { padding:5px 9px; }
     .market-filters { gap:8px; margin:8px 0; }
     .market-filters > div { min-width:0; flex:1; }
     .market-filters select { width:100%; min-width:0; font-size:.82rem; padding:10px 28px 10px 10px; }
@@ -756,10 +769,9 @@
           </div>
           <div class="row market-filters">
             <div><label for="marketCollectionFilter">Коллекция</label><select id="marketCollectionFilter"><option value="">Все коллекции</option></select></div>
-            <div><label for="marketCategoryFilter">Категория / модель</label><select id="marketCategoryFilter"><option value="">Все категории</option></select></div>
+            <div class="market-category-picker"><label>Категория / модель</label><details id="marketCategoryPicker"><summary id="marketCategorySummary">Все категории</summary><div id="marketCategoryTree" class="market-category-tree"></div></details></div>
           </div>
-          <label for="marketItemSelect">Предмет</label>
-          <select id="marketItemSelect"><option value="">Загружаем каталог…</option></select>
+          <label>Выбор предметов · можно отметить несколько</label><div id="marketMultiItems" class="market-multi-items"><div class="item-sub">Загружаем каталог…</div></div><label for="marketItemSelect">Предмет для графика и прогноза</label><select id="marketItemSelect"><option value="">Выбери один предмет для прогноза…</option></select>
         </div>
         <div class="row" style="margin-top:10px;">
           <div><label>Текущая цена</label><div class="stat-value" id="marketCurrentPrice">—</div></div>
@@ -1504,7 +1516,7 @@
     const MARKET_CATALOG_URL = './data/market-catalog.json';
     const marketSelectEl = document.getElementById('marketItemSelect');
     const marketStatusEl = document.getElementById('marketDataStatus');
-    const marketCacheKey = 'neo_market_cache_v3';
+    const marketCacheKey = 'neo_market_cache_v4';
     let marketCatalog = [];
     let marketFeed = null;
     let marketHistory = null;
@@ -1758,51 +1770,59 @@
     }
     goalForecastSelectEl.addEventListener('change', renderGoalForecast);
 
+
+    const marketSelectedIds = new Set();
+    const marketSelectedModels = new Set();
+    const marketSelectedGroups = new Set();
+    function marketWeaponGroup(model) {
+      const m=(model||'').toUpperCase();
+      const groups={'Пистолеты':['USP','G22','P350','F/S','DESERT EAGLE','DUAL BERETTAS','TEC-9','REVOLVER'],'Штурмовые винтовки':['AKR','M4','M4A1','FAMAS','AUG','FN FAL','VAL','M16'],'Снайперские винтовки':['AWM','M40','M110','DRAGUNOV'],'Пистолеты-пулемёты':['MP5','UMP45','P90','MAC10','VECTOR'],'Дробовики':['SPAS','FABM','SM1014'],'Пулемёты':['M60']};
+      for(const [group,models] of Object.entries(groups)) if(models.includes(m)||models.some(x=>m.startsWith(x+' '))) return group;
+      return 'Другое оружие';
+    }
+    function marketItemGroup(item) {
+      if(item.kind==='weapon') return marketWeaponGroup(item.weapon);
+      return ({knife:'Ножи',gloves:'Перчатки',grenade:'Гранаты',sticker:'Стикеры',graffiti:'Граффити',charm:'Брелоки',agent:'Персонажи',container:'Кейсы, боксы и паки'})[item.kind]||'Прочее';
+    }
     function marketPopulateFilters() {
-      const rarityEl=document.getElementById('marketRarityFilter');
-      const collectionEl=document.getElementById('marketCollectionFilter');
-      const categoryEl=document.getElementById('marketCategoryFilter');
-      const selected={rarity:rarityEl.value,collection:collectionEl.value,category:categoryEl.value};
-      const rarityOrder=['Common','Uncommon','Rare','Epic','Legendary','Arcane','Nameless'];
-      const rarities=rarityOrder.filter(x=>marketCatalog.some(item=>item.rarity===x)).concat([...new Set(marketCatalog.map(x=>x.rarity).filter(x=>x&&!rarityOrder.includes(x)))].sort());
-      const rarityNames={Common:'Обычная',Uncommon:'Необычная',Rare:'Редкая',Epic:'Эпическая',Legendary:'Легендарная',Arcane:'Аркана',Nameless:'Nameless'};
+      const rarityEl=document.getElementById('marketRarityFilter'),collectionEl=document.getElementById('marketCollectionFilter');
+      const selected={rarity:rarityEl.value,collection:collectionEl.value};
+      const order=['Common','Uncommon','Rare','Epic','Legendary','Arcane','Nameless'];
+      const rarities=order.filter(x=>marketCatalog.some(item=>item.rarity===x)).concat([...new Set(marketCatalog.map(x=>x.rarity).filter(x=>x&&!order.includes(x)))].sort());
+      const labels={Common:'Обычная',Uncommon:'Необычная',Rare:'Редкая',Epic:'Эпическая',Legendary:'Легендарная',Arcane:'Аркана',Nameless:'Nameless'};
       const collections=[...new Set(marketCatalog.map(x=>x.collection).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
-      const categories=[...new Map(marketCatalog.filter(x=>x.categoryKey).map(x=>[x.categoryKey,x.categoryLabel])).entries()].sort((a,b)=>a[1].localeCompare(b[1],'ru'));
-      rarityEl.innerHTML='<option value="">Любая редкость</option>'+rarities.map(x=>'<option value="'+safeText(x)+'">'+safeText(rarityNames[x]||x)+'</option>').join('');
+      rarityEl.innerHTML='<option value="">Любая редкость</option>'+rarities.map(x=>'<option value="'+safeText(x)+'">'+safeText(labels[x]||x)+'</option>').join('');
       collectionEl.innerHTML='<option value="">Все коллекции</option>'+collections.map(x=>'<option value="'+safeText(x)+'">'+safeText(x)+'</option>').join('');
-      categoryEl.innerHTML='<option value="">Все категории</option>'+categories.map(([k,v])=>'<option value="'+safeText(k)+'">'+safeText(v)+'</option>').join('');
       if(rarities.includes(selected.rarity))rarityEl.value=selected.rarity;
       if(collections.includes(selected.collection))collectionEl.value=selected.collection;
-      if(categories.some(([k])=>k===selected.category))categoryEl.value=selected.category;
+      marketRenderCategoryTree();
+    }
+    function marketRenderCategoryTree() {
+      const tree=document.getElementById('marketCategoryTree'), grouped={};
+      marketCatalog.forEach(item=>{const group=marketItemGroup(item);if(!grouped[group])grouped[group]={models:new Map()};if(item.kind==='weapon'){const model=item.weapon||'Другое';if(!grouped[group].models.has(model))grouped[group].models.set(model,[]);}});
+      const order=['Пистолеты','Штурмовые винтовки','Снайперские винтовки','Пистолеты-пулемёты','Дробовики','Пулемёты','Другое оружие','Ножи','Перчатки','Гранаты','Стикеры','Граффити','Брелоки','Персонажи','Кейсы, боксы и паки','Прочее'];
+      tree.innerHTML=order.filter(g=>grouped[g]).map(group=>{const models=[...grouped[group].models.keys()].sort((a,b)=>a.localeCompare(b,'ru'));const children=models.map(model=>'<label class="market-tree-child"><input type="checkbox" data-market-model="'+safeText(model)+'" '+(marketSelectedModels.has(model)?'checked':'')+'><span>'+safeText(model)+'</span></label>').join('');return '<div class="market-tree-group"><label class="market-tree-head"><input type="checkbox" data-market-group="'+safeText(group)+'" '+(marketSelectedGroups.has(group)?'checked':'')+'><span>'+safeText(group)+'</span></label>'+(children?'<div class="market-tree-children">'+children+'</div>':'')+'</div>';}).join('');
+      tree.querySelectorAll('[data-market-group]').forEach(el=>el.addEventListener('change',()=>{el.checked?marketSelectedGroups.add(el.dataset.marketGroup):marketSelectedGroups.delete(el.dataset.marketGroup);marketPopulate();}));
+      tree.querySelectorAll('[data-market-model]').forEach(el=>el.addEventListener('change',()=>{el.checked?marketSelectedModels.add(el.dataset.marketModel):marketSelectedModels.delete(el.dataset.marketModel);marketPopulate();}));
+      document.getElementById('marketCategorySummary').textContent=marketSelectedGroups.size+marketSelectedModels.size?('Выбрано: '+(marketSelectedGroups.size+marketSelectedModels.size)):'Все категории';
+    }
+    function marketPopulateMultiItems(list) {
+      const box=document.getElementById('marketMultiItems'),visible=new Set(list.map(x=>x.id));
+      for(const id of [...marketSelectedIds])if(!visible.has(id))marketSelectedIds.delete(id);
+      box.innerHTML='<div class="market-multi-toolbar"><span>Отмечено: '+marketSelectedIds.size+'</span><button type="button" id="marketClearMulti">Снять выбор</button></div>'+list.map(x=>'<label class="market-multi-item"><input type="checkbox" data-market-item="'+safeText(x.id)+'" '+(marketSelectedIds.has(x.id)?'checked':'')+'><span>'+safeText(x.name)+(x.currentPrice?' · '+marketFmt(x.currentPrice):'')+'</span></label>').join('');
+      box.querySelectorAll('[data-market-item]').forEach(el=>el.addEventListener('change',()=>{el.checked?marketSelectedIds.add(el.dataset.marketItem):marketSelectedIds.delete(el.dataset.marketItem);box.querySelector('.market-multi-toolbar span').textContent='Отмечено: '+marketSelectedIds.size;}));
+      document.getElementById('marketClearMulti').addEventListener('click',()=>{marketSelectedIds.clear();marketPopulate();});
     }
     function marketPopulate() {
-      const old=marketSelectEl.value;
-      const query=marketNorm(document.getElementById('marketItemSearch').value);
-      const names=investments.map(p=>marketNorm(p.item)).filter(Boolean);
-      const rarity=document.getElementById('marketRarityFilter').value;
-      const collection=document.getElementById('marketCollectionFilter').value;
-      const category=document.getElementById('marketCategoryFilter').value;
-      const sort=document.getElementById('marketSortFilter').value;
-      const list=marketCatalog
-        .map(item=>({...item,inHold:names.includes(marketNorm(item.name)),currentPrice:marketPrice(marketFeed && marketFeed.prices ? marketFeed.prices[item.id] : null)||marketPrice(item.price)}))
-        .filter(item=>(!query||marketNorm(item.name).includes(query)||marketNorm(item.collection).includes(query))&&(!rarity||item.rarity===rarity)&&(!collection||item.collection===collection)&&(!category||item.categoryKey===category))
-        .sort((a,b)=>{
-          const groupRank={weapon:0,knife:1,gloves:2,grenade:3,sticker:4,graffiti:5,charm:6,agent:7,container:8,other:9};
-          const group=(groupRank[a.kind]??99)-(groupRank[b.kind]??99);
-          if(group) return group;
-          if(a.kind==='weapon' && b.kind==='weapon') {
-            const model=a.weapon.localeCompare(b.weapon,'ru');
-            if(model) return model;
-          }
-          if(sort==='price-asc')return (a.currentPrice??Infinity)-(b.currentPrice??Infinity)||a.name.localeCompare(b.name,'ru');
-          if(sort==='name-asc')return a.name.localeCompare(b.name,'ru');
-          if(sort==='hold')return Number(b.inHold)-Number(a.inHold)||((b.currentPrice??-1)-(a.currentPrice??-1))||a.name.localeCompare(b.name,'ru');
-          return ((b.currentPrice??-1)-(a.currentPrice??-1))||a.name.localeCompare(b.name,'ru');
-        });
-      marketSelectEl.innerHTML='<option value="">Выбери предмет… ('+list.length+')</option>'+list.map(x=>'<option value="'+safeText(x.id)+'">'+(x.inHold?'★ ':'')+safeText(x.name)+(x.currentPrice?' · '+marketFmt(x.currentPrice):'')+'</option>').join('');
-      if(list.some(x=>x.id===old))marketSelectEl.value=old;
-      else if(list.length)marketSelectEl.value=list[0].id;
-      else marketSelectEl.value='';
+      const old=marketSelectEl.value,query=marketNorm(document.getElementById('marketItemSearch').value),names=investments.map(p=>marketNorm(p.item)).filter(Boolean);
+      const rarity=document.getElementById('marketRarityFilter').value,collection=document.getElementById('marketCollectionFilter').value,sort=document.getElementById('marketSortFilter').value;
+      const groupSet=new Set(marketSelectedGroups),modelSet=new Set(marketSelectedModels);
+      const list=marketCatalog.map(item=>({...item,inHold:names.includes(marketNorm(item.name)),currentPrice:marketPrice(marketFeed&&marketFeed.prices?marketFeed.prices[item.id]:null)||marketPrice(item.price)}))
+        .filter(item=>{const group=marketItemGroup(item),model=item.kind==='weapon'?(item.weapon||'Другое'):null;const categoryOk=!groupSet.size&&!modelSet.size||groupSet.has(group)||(model&&modelSet.has(model));return categoryOk&&(!query||marketNorm(item.name).includes(query)||marketNorm(item.collection).includes(query))&&(!rarity||item.rarity===rarity)&&(!collection||item.collection===collection);})
+        .sort((a,b)=>{const order=['Пистолеты','Штурмовые винтовки','Снайперские винтовки','Пистолеты-пулемёты','Дробовики','Пулемёты','Другое оружие','Ножи','Перчатки','Гранаты','Стикеры','Граффити','Брелоки','Персонажи','Кейсы, боксы и паки','Прочее'];const g=order.indexOf(marketItemGroup(a))-order.indexOf(marketItemGroup(b));if(g)return g;if(marketItemGroup(a)===marketItemGroup(b)&&a.kind==='weapon'&&b.kind==='weapon'){const m=a.weapon.localeCompare(b.weapon,'ru');if(m)return m;}if(sort==='price-asc')return(a.currentPrice??Infinity)-(b.currentPrice??Infinity)||a.name.localeCompare(b.name,'ru');if(sort==='name-asc')return a.name.localeCompare(b.name,'ru');if(sort==='hold')return Number(b.inHold)-Number(a.inHold)||((b.currentPrice??-1)-(a.currentPrice??-1));return((b.currentPrice??-1)-(a.currentPrice??-1))||a.name.localeCompare(b.name,'ru');});
+      marketPopulateMultiItems(list);
+      marketSelectEl.innerHTML='<option value="">Выбери предмет для прогноза… ('+list.length+')</option>'+list.map(x=>'<option value="'+safeText(x.id)+'">'+(x.inHold?'★ ':'')+safeText(x.name)+(x.currentPrice?' · '+marketFmt(x.currentPrice):'')+'</option>').join('');
+      marketSelectEl.value=list.some(x=>x.id===old)?old:'';
       marketRender();
     }
     async function marketLoad(force=false) {
@@ -1841,7 +1861,7 @@
     }
     marketSelectEl.addEventListener('change',marketRender);
     document.getElementById('marketItemSearch').addEventListener('input',marketPopulate);
-    ['marketSortFilter','marketRarityFilter','marketCollectionFilter','marketCategoryFilter'].forEach(id=>document.getElementById(id).addEventListener('change',marketPopulate));
+    ['marketSortFilter','marketRarityFilter','marketCollectionFilter'].forEach(id=>document.getElementById(id).addEventListener('change',marketPopulate));
     document.getElementById('marketTargetPrice').addEventListener('input',()=>{ const id=marketSelectEl.value; if(id){const targets=getJSON('neo_market_targets',{});targets[id]=document.getElementById('marketTargetPrice').value;setJSON('neo_market_targets',targets);} marketRender(); });
     document.getElementById('marketRefreshBtn').addEventListener('click',()=>marketLoad(true));
     const legacyForecast = updateLegacyForecast;
